@@ -6,148 +6,151 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- The sunset behind everything -->
-  <div id="scene" aria-hidden="true">
-    <div class="sky"></div>
-    <div class="sun"></div>
-    <svg class="skyline" id="skyline" viewBox="0 0 1600 300" preserveAspectRatio="none"></svg>
-    <svg class="palms" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice">
-      <defs>
-        <g id="palm">
-          <path d="M0 0 C 6 -90, 18 -190, 52 -300" stroke="#12051f" stroke-width="13" fill="none" stroke-linecap="round"/>
-          <g transform="translate(52 -300)" fill="#12051f">
-            <path d="M0 0 C -40 -30, -95 -25, -140 15 C -95 -5, -45 -5, 0 0 Z"/>
-            <path d="M0 0 C -30 -55, -85 -75, -130 -60 C -80 -55, -35 -35, 0 0 Z"/>
-            <path d="M0 0 C 10 -55, 45 -95, 95 -100 C 55 -80, 25 -45, 0 0 Z"/>
-            <path d="M0 0 C 45 -35, 105 -35, 150 0 C 105 -15, 50 -15, 0 0 Z"/>
-            <path d="M0 0 C 40 5, 95 30, 120 85 C 85 45, 45 20, 0 0 Z"/>
-            <path d="M0 0 C -35 10, -80 45, -95 100 C -70 55, -35 25, 0 0 Z"/>
-            <circle r="9"/>
-          </g>
-        </g>
-      </defs>
-      <use href="#palm" transform="translate(70 640) scale(1.25)"/>
-      <use href="#palm" transform="translate(210 640) scale(0.95) rotate(-4)"/>
-      <use href="#palm" transform="translate(1440 640) scale(-1.15 1.15)"/>
-      <use href="#palm" transform="translate(1540 640) scale(-0.8 0.8) rotate(5)"/>
-    </svg>
-    <div class="shade"></div>
-    <div class="grain"></div>
-  </div>
-
   <header class="titlebar" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region>
-      <span class="logo" data-tauri-drag-region>6sex</span>
-      <span class="title" data-tauri-drag-region>MOD MANAGER</span>
+    <div class="titlebar-left" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <span class="brand-mark" data-tauri-drag-region>6S</span>
+        <span class="brand-name" data-tauri-drag-region>6sex Mod Manager</span>
+      </div>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Main navigation">
+        <button role="tab" data-tab="mods">Mods</button>
+        <button role="tab" data-tab="install">Install</button>
+        <button role="tab" data-tab="settings">Settings</button>
+      </nav>
     </div>
     <div class="win">
-      <button id="ui-language" type="button">简体中文</button>
-      <button id="win-min" title="Minimize" tabindex="-1">&#x2015;</button>
-      <button id="win-close" title="Close" tabindex="-1">&#x2715;</button>
+      <button id="ui-language" class="lang-btn" type="button">简体中文</button>
+      <button id="win-min" class="win-btn" type="button" title="Minimize" aria-label="Minimize" tabindex="-1">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+      </button>
+      <button id="win-max" class="win-btn" type="button" title="Maximize" aria-label="Maximize" tabindex="-1">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.25" y="2.25" width="7.5" height="7.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.25"/></svg>
+      </button>
+      <button id="win-close" class="win-btn close" type="button" title="Close" aria-label="Close" tabindex="-1">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+      </button>
     </div>
   </header>
 
-  <nav class="tabs" id="tabs">
-    <span class="bumper">Q</span>
-    <button data-tab="mods">Mods</button>
-    <button data-tab="install">Install</button>
-    <button data-tab="settings">Settings</button>
-    <span class="bumper">E</span>
-    <div class="chip" id="chip"></div>
-  </nav>
+  <div class="global-progress" id="progress" hidden>
+    <div class="progress-track">
+      <div class="bar" id="bar"></div>
+    </div>
+    <span class="progress-label" id="progress-text"></span>
+  </div>
 
   <main>
     <!-- MODS -->
     <section class="page" id="page-mods">
       <div class="notice" id="mods-notice" hidden></div>
       <div class="columns">
-        <div class="panel list" id="modlist"></div>
-        <div class="panel detail" id="moddetail"></div>
+        <aside class="sidebar" id="modlist" aria-label="Mod list"></aside>
+        <div class="detail-scroll">
+          <div class="detail-inner" id="moddetail"></div>
+        </div>
       </div>
     </section>
 
     <!-- INSTALL -->
     <section class="page" id="page-install">
       <div class="notice" id="install-notice" hidden></div>
-      <div class="panel steps">
-        <div class="step" id="step1">
-          <div class="num">1</div>
-          <div class="body">
-            <h2>Your launcher folder</h2>
-            <div class="launcher-switch" id="launcher-switch">
-              <button class="pill-btn" id="btn-use-larp">LARP</button>
+      <div class="install-scroll">
+        <div class="install-inner">
+          <div class="step" id="step1">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <h2>Your launcher folder</h2>
+              <div class="launcher-switch" id="launcher-switch">
+                <button class="pill-btn" id="btn-use-larp" type="button">LARP</button>
+              </div>
+              <p class="path" id="root-path">Not picked yet</p>
+              <div class="launcher-detected" id="launcher-detected" hidden></div>
+              <p class="state" id="larp-state" hidden></p>
+              <p class="hint">Pick the <b>LARP</b> (<b>bin\larp.exe</b>) folder. No launcher yet? <button class="link" id="btn-getlarp2" type="button">Get LARP</button></p>
             </div>
-            <p class="path" id="root-path">Not picked yet</p>
-            <div class="launcher-detected" id="launcher-detected" hidden></div>
-            <p class="state" id="larp-state" hidden></p>
-            <p class="hint">Pick the <b>LARP</b> (<b>bin\larp.exe</b>) folder. No launcher yet? <button class="link" id="btn-getlarp2">Get LARP</button></p>
+            <div class="step-actions">
+              <button class="btn primary row-btn" id="btn-update-larp" type="button" hidden>Update LARP</button>
+              <button class="btn row-btn" id="btn-pick" type="button">Browse</button>
+            </div>
           </div>
-          <div class="step-btns">
-            <button class="btn row-btn" id="btn-update-larp" hidden>Update LARP</button>
-            <button class="btn row-btn" id="btn-pick">Browse</button>
+
+          <div class="step" id="step2">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <h2>Mod support</h2>
+              <p class="state" id="install-state"></p>
+              <p class="hint" id="install-hint"></p>
+              <div class="inline-links">
+                <button class="btn" id="btn-getlarp" type="button" hidden>Get LARP</button>
+                <button class="link" id="btn-zip" type="button" hidden>Manual install (.zip)</button>
+              </div>
+            </div>
+            <div class="step-actions">
+              <button class="btn primary row-btn" id="btn-install" type="button">Install</button>
+            </div>
           </div>
-        </div>
-        <div class="step" id="step2">
-          <div class="num">2</div>
-          <div class="body">
-            <h2>Mod support</h2>
-            <p class="state" id="install-state"></p>
-            <div class="progress" id="progress" hidden><div class="bar" id="bar"></div><span id="progress-text"></span></div>
-            <p class="hint" id="install-hint"></p>
-            <button class="btn" id="btn-getlarp" hidden>Get LARP</button>
-            <button class="link" id="btn-zip" hidden>Manual install (.zip)</button>
+
+          <div class="step" id="step3">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <h2>Pick your mods</h2>
+              <p class="hint">Switch mods on and off here, or in game: pause menu &rsaquo; <b>Mod Settings</b>.</p>
+            </div>
+            <div class="step-actions">
+              <button class="btn row-btn" id="btn-gomods" type="button">Go to mods</button>
+            </div>
           </div>
-          <button class="btn big row-btn" id="btn-install">Install</button>
-        </div>
-        <div class="step" id="step3">
-          <div class="num">3</div>
-          <div class="body">
-            <h2>Pick your mods</h2>
-            <p class="hint">Switch mods on and off here, or in game: pause menu &rsaquo; <b>Mod Settings</b>.</p>
+
+          <div class="step danger" id="step4">
+            <div class="step-num">&#x21ba;</div>
+            <div class="step-body">
+              <h2>Remove mod support</h2>
+              <p class="hint">Removes installed mod DLLs (or restores backed-up launcher files). Your mod choices in mods.ini stay untouched.</p>
+            </div>
+            <div class="step-actions">
+              <button class="btn danger row-btn" id="btn-restore" type="button">Restore</button>
+            </div>
           </div>
-          <button class="btn row-btn" id="btn-gomods">Go to mods</button>
-        </div>
-        <div class="step danger" id="step4">
-          <div class="num">&#x21ba;</div>
-          <div class="body">
-            <h2>Remove mod support</h2>
-            <p class="hint">Removes installed mod DLLs (or restores backed-up launcher files). Your mod choices in mods.ini stay untouched.</p>
-          </div>
-          <button class="btn row-btn" id="btn-restore">Restore</button>
         </div>
       </div>
     </section>
 
     <!-- SETTINGS -->
     <section class="page" id="page-settings">
-      <div class="columns">
-        <div class="panel list" id="settings-list"></div>
-        <div class="panel detail" id="settings-detail"></div>
+      <div class="columns settings-columns">
+        <aside class="sidebar" id="settings-list" aria-label="Settings categories"></aside>
+        <div class="detail-scroll">
+          <div class="detail-inner" id="settings-detail"></div>
+        </div>
       </div>
     </section>
   </main>
 
-  <div class="helpbar" id="help"></div>
-
-  <footer>
-    <div class="hints" id="hints"></div>
-    <button class="play" id="btn-play"><span>Play</span></button>
+  <footer class="statusbar">
+    <button class="status-chip" id="chip" type="button"></button>
+    <div class="footer-right">
+      <button class="play-btn" id="btn-play" type="button">
+        <svg class="play-icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2.25v9.5l8.5-4.75L3 2.25z" fill="currentColor"/></svg>
+        <span>Play</span>
+      </button>
+    </div>
   </footer>
 
-  <div class="banner" id="banner" hidden>
-    <div class="b-title" id="banner-title"></div>
-    <div class="b-sub" id="banner-sub"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <div class="toast-body">
+      <div class="toast-title" id="toast-title"></div>
+      <div class="toast-sub" id="toast-sub"></div>
+    </div>
+    <button class="toast-close" id="toast-close" type="button" aria-label="Dismiss">&times;</button>
   </div>
 
-  <div class="toast" id="toast" hidden></div>
-
-  <div class="modal" id="modal" hidden>
-    <div class="box">
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-box">
       <h3 id="modal-title"></h3>
       <p id="modal-text"></p>
-      <div class="actions">
-        <button class="btn" id="modal-no">Cancel</button>
-        <button class="btn primary" id="modal-yes">OK</button>
+      <div class="modal-actions">
+        <button class="btn" id="modal-no" type="button">Cancel</button>
+        <button class="btn primary" id="modal-yes" type="button">OK</button>
       </div>
     </div>
   </div>

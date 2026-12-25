@@ -257,6 +257,7 @@ let S = null;                 // status from the backend
 let tab = "mods";
 const TABS = ["mods", "install", "settings"];
 let busy = false;
+const expandedDesc = new Set();
 
 // Focus: every page has one or two zones; each zone is a list of items
 // { el, act(), left(), right(), help, disabled }.
@@ -286,25 +287,18 @@ async function refresh() {
 
 // ------------------------------------------------------------------ helpers
 
-function toast(text, info) {
+function toast(text, info, sub) {
   const t = $("toast");
-  t.textContent = localizeMessage(text);
-  t.className = "toast" + (info ? " info" : "");
+  $("toast-title").textContent = localizeMessage(text);
+  $("toast-sub").textContent = sub ? localizeMessage(sub) : "";
+  t.className = "toast " + (info ? "info" : "error");
   t.hidden = false;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => { t.hidden = true; }, 5200);
 }
 
 function banner(title, sub, fail) {
-  const b = $("banner");
-  $("banner-title").textContent = title;
-  $("banner-title").className = "b-title" + (fail ? " fail" : "");
-  $("banner-sub").textContent = sub || "";
-  b.classList.remove("out");
-  b.hidden = false;
-  clearTimeout(banner.t1); clearTimeout(banner.t2);
-  banner.t1 = setTimeout(() => b.classList.add("out"), 2600);
-  banner.t2 = setTimeout(() => { b.hidden = true; }, 3100);
+  toast(title, !fail, sub);
 }
 
 function confirmBox(title, text, yes, no) {
@@ -313,10 +307,17 @@ function confirmBox(title, text, yes, no) {
     $("modal-text").textContent = text;
     $("modal-yes").textContent = yes || (chineseUI ? "确定" : "OK");
     $("modal-no").textContent = no || (chineseUI ? "取消" : "Cancel");
-    $("modal").hidden = false;
-    const done = (v) => { $("modal").hidden = true; $("modal-yes").onclick = $("modal-no").onclick = null; confirmBox.open = null; resolve(v); };
+    const modal = $("modal");
+    modal.hidden = false;
+    const done = (v) => {
+      modal.hidden = true;
+      $("modal-yes").onclick = $("modal-no").onclick = modal.onclick = null;
+      confirmBox.open = null;
+      resolve(v);
+    };
     $("modal-yes").onclick = () => done(true);
     $("modal-no").onclick = () => done(false);
+    modal.onclick = (e) => { if (e.target === modal) done(false); };
     confirmBox.open = done;
   });
 }
@@ -407,7 +408,11 @@ function modValue(m) {
 
 function render() {
   if (!S) return;
-  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".tabs button").forEach((b) => {
+    const active = b.dataset.tab === tab;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", active ? "true" : "false");
+  });
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + tab));
   renderChip();
   if (tab === "mods") renderMods();
@@ -420,20 +425,43 @@ function render() {
 function renderChip() {
   const c = $("chip");
   c.replaceChildren();
-  if (!S.root) { c.className = "chip bad"; c.append((chineseUI ? "未选择启动器文件夹" : "Launcher folder not picked")); return; }
+  const makeDot = (cls) => el("span", "status-dot " + cls);
+  if (!S.root) {
+    c.append(makeDot("bad"), el("span", null, chineseUI ? "未选择启动器文件夹" : "Launcher folder not picked"));
+    c.onclick = () => setTab("install");
+    return;
+  }
   const fam = S.launcher && S.launcher.family && S.launcher.family !== "Other" ? S.launcher.family + " · " : "";
-  if (S.legacy_compiled_exe) { c.className = "chip warn"; c.append(fam, (chineseUI ? "需要原版 " : "Needs stock "), el("b", null, "larp.exe")); return; }
+  if (S.legacy_compiled_exe) {
+    c.append(makeDot("warn"), el("span", null, fam + (chineseUI ? "需要原版 " : "Needs stock ")), el("b", null, "larp.exe"));
+    c.onclick = () => setTab("install");
+    return;
+  }
   const modeTag = S.install_mode === "universal" ? (chineseUI ? "（通用版）" : " (Universal)") : "";
-  if (S.installed && S.up_to_date) { c.className = "chip ok"; c.append(fam, (chineseUI ? "模组支持 " : "Mod support "), el("b", null, "v" + S.installed + modeTag)); return; }
-  if (S.installed) { c.className = "chip warn"; c.append(fam, (chineseUI ? "可更新 " : "Update ready "), el("b", null, "v" + S.catalog.version)); return; }
-  c.className = "chip bad"; c.append(fam, (chineseUI ? "模组支持未安装" : "Mod support not installed"));
+  if (S.installed && S.up_to_date) {
+    c.append(makeDot("on"), el("span", null, fam + (chineseUI ? "模组支持 " : "Mod support ")), el("b", null, "v" + S.installed + modeTag));
+    c.onclick = () => setTab("install");
+    return;
+  }
+  if (S.installed) {
+    c.append(makeDot("warn"), el("span", null, fam + (chineseUI ? "可更新 " : "Update ready ")), el("b", null, "v" + S.catalog.version));
+    c.onclick = () => setTab("install");
+    return;
+  }
+  c.append(makeDot("bad"), el("span", null, fam + (chineseUI ? "模组支持未安装" : "Mod support not installed")));
+  c.onclick = () => setTab("install");
 }
 
 function renderPlay() {
   const p = $("btn-play");
   p.classList.toggle("running", !!S.running);
   const isVodkaGui = S.launcher && S.launcher.family === "VODKA" && S.start && S.start.toLowerCase() === "vodka-launcher.exe";
-  p.firstElementChild.textContent = S.running ? (chineseUI ? "运行中" : "Running") : (isVodkaGui ? (chineseUI ? "打开 VODKA" : "Open VODKA") : (chineseUI ? "启动游戏" : "Play"));
+  const label = p.querySelector("span");
+  if (label) {
+    label.textContent = S.running
+      ? (chineseUI ? "运行中" : "Running")
+      : (isVodkaGui ? (chineseUI ? "打开 VODKA" : "Open VODKA") : (chineseUI ? "启动游戏" : "Play"));
+  }
   p.disabled = !S.root || !S.start || S.running || busy;
 }
 
@@ -484,11 +512,15 @@ function renderMods() {
   list.replaceChildren();
   zones = [[], []];
   mods.forEach((m, i) => {
-    const r = el("div", "row" + (i === n.idx[0] ? " selected" : ""));
-    r.append(el("span", "name", m.name));
-    if (m.tag) r.append(el("span", "tag", m.tag));
     const v = modValue(m);
-    r.append(el("span", "val" + (v.on ? " on" : ""), v.text));
+    const r = el("div", "sidebar-item" + (i === n.idx[0] ? " selected" : ""));
+    r.append(el("span", "status-dot" + (v.on ? " on" : "")));
+    const main = el("div", "item-main");
+    const nameEl = el("span", "item-name", m.name);
+    nameEl.title = m.name;
+    main.append(nameEl, el("span", "item-meta", `v${m.version}${m.tag ? " · " + m.tag : ""}`));
+    r.append(main);
+    r.append(el("span", "item-state" + (v.on ? " on" : ""), v.text));
     r.onclick = () => { n.zone = 0; n.idx[0] = i; n.idx[1] = 0; render(); };
     list.append(r);
     zones[0].push({
@@ -505,68 +537,117 @@ function renderMods() {
   d.replaceChildren();
   if (!m) return;
   const viseBridge = m.id === "vicehook" && S.vicehook === "vise";
-  const hero = el("div", "hero" + (m.always_on ? " menu" : ""));
-  hero.append(el("h1", null, m.name), el("div", "meta", viseBridge ? "VISE" : (chineseUI ? `v${m.version}  ·  ${m.tag || "模组"}` : `v${m.version}  ·  ${m.tag || "MOD"}`)));
   const isHook = m.id === "vicehook";
-  d.append(hero);
-  // The help bar already shows the description. Keep the folder guide in view.
-  if (!isHook) d.append(el("div", "desc", m.description));
+  const mv = modValue(m);
+
+  const header = el("div", "detail-header");
+  const titleRow = el("div", "detail-title-row");
+  titleRow.append(el("h1", "detail-title", m.name));
+  titleRow.append(el("span", "badge", viseBridge ? "VISE" : `v${m.version}`));
+  if (m.tag && !viseBridge) titleRow.append(el("span", "badge", m.tag));
+  titleRow.append(el("span", "badge" + (mv.on ? " ok" : ""), mv.text));
+  header.append(titleRow);
+
+  if (m.description) {
+    const descBlock = el("div", "desc-block");
+    const isLong = m.description.length > 260;
+    const isExpanded = expandedDesc.has(m.id);
+    const descP = el("p", "desc" + (isLong && !isExpanded ? " clamped" : ""), m.description);
+    descBlock.append(descP);
+    if (isLong) {
+      const moreBtn = el("button", "link", isExpanded
+        ? (chineseUI ? "收起说明" : "Show less")
+        : (chineseUI ? "展开完整说明" : "Read full description"));
+      moreBtn.type = "button";
+      moreBtn.onclick = () => {
+        if (expandedDesc.has(m.id)) expandedDesc.delete(m.id);
+        else expandedDesc.add(m.id);
+        render();
+      };
+      descBlock.append(moreBtn);
+    }
+    header.append(descBlock);
+  }
+  d.append(header);
+
   if (m.always_on && !isHook) {
-    d.append(el("div", "included", S.installed
+    const incCard = el("div", "card " + (S.installed ? "ok" : ""));
+    const pad = el("div", "card-pad");
+    pad.append(el("div", "card-status", S.installed
       ? (chineseUI ? "随模组支持一同提供。在游戏内按 ESC：你会在“设置”下方找到它。" : "Included with mod support. Press ESC in game: you'll find it below Settings.")
       : (chineseUI ? "随模组支持一同提供：请在“安装”标签页中安装。" : "Comes with mod support: install it on the Install tab.")));
+    incCard.append(pad);
+    d.append(incCard);
     return;
   }
-  if (!isHook) d.append(el("div", "section-title", (chineseUI ? "开关" : "Switches")));
-  const box = el("div", "switches changer");
-  m.switches.forEach((s, j) => {
-    const needsOff = s.needs && !switchOn(s.needs);
-    const locked = S.running || !S.root;
-    const r = el("div", "row" + (needsOff ? " disabled" : ""));
-    r.append(el("span", "name", s.label));
-    if (needsOff) r.append(el("span", "needs", (chineseUI ? "需要 " : "Needs ") + labelOf(s.needs)));
-    const on = switchOn(s.key, s.default_on);
-    r.append(el("span", "val" + (on ? " on" : ""), on ? (chineseUI ? "开" : "On") : (chineseUI ? "关" : "Off")));
-    const toggle = async (want) => {
-      if (needsOff || locked) {
-        if (S.running) toast((chineseUI ? "请先关闭游戏，或使用暂停菜单 › 模组设置。" : "Close the game first, or use the pause menu › Mod Settings."));
-        else if (!S.root) toast((chineseUI ? "请先选择你的启动器文件夹（安装标签页）。" : "Pick your launcher folder first (Install tab)."));
-        else toast((chineseUI ? `请先开启${labelOf(s.needs)}。` : `Turn on ${labelOf(s.needs)} first.`));
-        return;
-      }
-      const to = want === undefined ? !on : want;
-      if (to === on) return;
-      S = await call("set_switch", { key: s.key, on: to });
-      render();
-      if (s.key === "intimacy.enabled" && to === true && needsPesterPatch()) {
-        const applyNow = await confirmBox(
-          (chineseUI ? "应用 Pester 与 Fappages 界面美术补丁？" : "Apply Pester & Fappages UI Art Patch?"),
-          (chineseUI ? `VISF 现已开启，但 Pester 与 Fappages 界面美术补丁尚未应用。若不应用，Pester 只会显示原版的占位卡片和图标，而不是 50 张 AI 头像与自定义的 Pester/Fappages 手机图标。\n\n现在应用吗（约 0.5 秒，会自动备份 ttdb_ui.ttpf.6sex-orig）？` : `VISF is now ON, but the Pester & Fappages UI Art Patch isn't applied yet. Without it, Pester shows stock placeholder cards & icons instead of the 50 AI portraits and custom Pester/Fappages phone icons.\n\nApply it now (~0.5 seconds, backs up ttdb_ui.ttpf.6sex-orig automatically)?`),
-          (chineseUI ? "立即应用" : "Apply Now"),
-          (chineseUI ? "稍后" : "Later")
-        );
-        if (applyNow) await applyPesterPatch(true);
-      }
-    };
-    r.onclick = () => { n.zone = 1; n.idx[1] = j; toggle(); };
-    box.append(r);
-    zones[1].push({ el: r, help: s.help, act: () => toggle(), left: () => toggle(false), right: () => toggle(true), disabled: needsOff });
-  });
-  if (!isHook) d.append(box);
+
+  if (!isHook && m.switches.length) {
+    const sec = el("div", "section-block");
+    sec.append(el("div", "section-title", (chineseUI ? "开关" : "Switches")));
+    const card = el("div", "card");
+    m.switches.forEach((s, j) => {
+      const needsOff = s.needs && !switchOn(s.needs);
+      const locked = S.running || !S.root;
+      const on = switchOn(s.key, s.default_on);
+      const r = el("div", "switch-row" + (needsOff || locked ? " disabled" : ""));
+      r.setAttribute("role", "switch");
+      r.setAttribute("aria-checked", on ? "true" : "false");
+
+      const textCol = el("div", "switch-text");
+      const labelLine = el("div", "switch-label-line");
+      labelLine.append(el("span", "switch-label", s.label));
+      if (needsOff) labelLine.append(el("span", "needs-pill", (chineseUI ? "需要 " : "Requires ") + labelOf(s.needs)));
+      textCol.append(labelLine);
+      if (s.help) textCol.append(el("div", "switch-help", s.help));
+
+      const toggleEl = el("span", "toggle" + (on ? " on" : ""));
+      toggleEl.setAttribute("aria-hidden", "true");
+      r.append(textCol, toggleEl);
+
+      const toggle = async (want) => {
+        if (needsOff || locked) {
+          if (S.running) toast((chineseUI ? "请先关闭游戏，或使用暂停菜单 › 模组设置。" : "Close the game first, or use the pause menu › Mod Settings."));
+          else if (!S.root) toast((chineseUI ? "请先选择你的启动器文件夹（安装标签页）。" : "Pick your launcher folder first (Install tab)."));
+          else toast((chineseUI ? `请先开启${labelOf(s.needs)}。` : `Turn on ${labelOf(s.needs)} first.`));
+          return;
+        }
+        const to = want === undefined ? !on : want;
+        if (to === on) return;
+        S = await call("set_switch", { key: s.key, on: to });
+        render();
+        if (s.key === "intimacy.enabled" && to === true && needsPesterPatch()) {
+          const applyNow = await confirmBox(
+            (chineseUI ? "应用 Pester 与 Fappages 界面美术补丁？" : "Apply Pester & Fappages UI Art Patch?"),
+            (chineseUI ? `VISF 现已开启，但 Pester 与 Fappages 界面美术补丁尚未应用。若不应用，Pester 只会显示原版的占位卡片和图标，而不是 50 张 AI 头像与自定义的 Pester/Fappages 手机图标。\n\n现在应用吗（约 0.5 秒，会自动备份 ttdb_ui.ttpf.6sex-orig）？` : `VISF is now ON, but the Pester & Fappages UI Art Patch isn't applied yet. Without it, Pester shows stock placeholder cards & icons instead of the 50 AI portraits and custom Pester/Fappages phone icons.\n\nApply it now (~0.5 seconds, backs up ttdb_ui.ttpf.6sex-orig automatically)?`),
+            (chineseUI ? "立即应用" : "Apply Now"),
+            (chineseUI ? "稍后" : "Later")
+          );
+          if (applyNow) await applyPesterPatch(true);
+        }
+      };
+      r.onclick = () => { n.zone = 1; n.idx[1] = j; toggle(); };
+      card.append(r);
+      zones[1].push({ el: r, help: s.help, act: () => toggle(), left: () => toggle(false), right: () => toggle(true), disabled: needsOff });
+    });
+    sec.append(card);
+    d.append(sec);
+  }
+
   if (isHook) {
-    hero.classList.add("hook");
-    d.append(el("div", "section-title", chineseUI ? "模组安装位置" : "Where to put your mods"));
-    const guide = el("div", "hook-guide");
+    const sec = el("div", "section-block");
+    sec.append(el("div", "section-title", chineseUI ? "模组安装位置" : "Where to put your mods"));
+    const card = el("div", "card");
+    const pad = el("div", "card-pad");
     const info = {
       vise: chineseUI ? "由 VISE 提供 ViceHook 兼容层。请在 bin 文件夹下安装插件和脚本。" : "VISE provides the ViceHook bridge. Install its plugins and scripts under bin.",
       external: chineseUI ? "保留了已有的 ViceHook。请自行更新。请在现有 DLL 旁安装插件。" : "Your existing ViceHook is managed separately. Install plugins beside its DLL and update it yourself.",
       disabled: chineseUI ? "ViceHook 已禁用。请在启动器中重新启用，或在关闭游戏后移除 DLL 的 .off 或 .disabled 后缀。" : "ViceHook is disabled. Enable it in the launcher or remove the DLL’s .off or .disabled suffix with the game closed.",
       older: chineseUI ? "选择更新模组以升级旧版 ViceHook。" : "Choose Update Mods to upgrade the older ViceHook release.",
     };
-    guide.append(el("div", null, info[S.vicehook] || (chineseUI
+    pad.append(el("div", "card-status", info[S.vicehook] || (chineseUI
       ? "关闭游戏。打开含 mods.ini 的启动器文件夹。只安装可信的模组。"
       : "Close the game. Open the launcher folder containing mods.ini. Only install trusted mods.")));
-    const folders = el("dl");
+    const folders = el("dl", "kv-table");
     for (const [label, path] of viseBridge ? [
       [chineseUI ? "脚本运行库" : "Script runtime", "bin\\ViceHook.dll"],
       [chineseUI ? "ASI 插件" : "ASI plugins", "bin\\plugins\\*.asi"],
@@ -580,13 +661,14 @@ function renderMods() {
     ]) {
       folders.append(el("dt", null, label), el("dd", null, path));
     }
-    guide.append(folders);
-    if (!viseBridge) guide.append(el("div", null, chineseUI
+    pad.append(folders);
+    if (!viseBridge) pad.append(el("div", "card-sub", chineseUI
       ? "请将 Kerosene.asi 和 Kerosene 文件夹放在一起。请勿复制旧版 compat 文件夹中的 DLL。"
       : "Keep Kerosene.asi beside its Kerosene folder. Leave the old compat DLL in place."));
-    d.append(guide);
-    const actions = el("div", "actions-row hook-actions");
+
+    const actions = el("div", "actions-row");
     const folder = el("button", "btn primary", chineseUI ? "打开启动器文件夹" : "Open launcher folder");
+    folder.type = "button";
     folder.disabled = !S.root;
     const openFolder = () => call("open_folder");
     folder.onclick = openFolder;
@@ -595,18 +677,32 @@ function renderMods() {
       el: folder, act: openFolder, disabled: folder.disabled,
       help: chineseUI ? "打开启动器文件夹。" : "Open the launcher folder.",
     });
-    if (viseBridge) { d.append(actions); return; }
-    const link = el("button", "btn", chineseUI ? "安装说明与 SDK" : "Setup & SDK");
-    const open = () => call("open_vicehook");
-    link.onclick = open;
-    actions.append(link);
-    zones[1].push({ el: link, act: open, help: chineseUI ? "在 GitHub 上查看 ViceHook 安装说明和 SDK。" : "Open the ViceHook setup guide and SDK on GitHub." });
-    d.append(actions);
+    if (!viseBridge) {
+      const link = el("button", "btn", chineseUI ? "安装说明与 SDK" : "Setup & SDK");
+      link.type = "button";
+      const open = () => call("open_vicehook");
+      link.onclick = open;
+      actions.append(link);
+      zones[1].push({ el: link, act: open, help: chineseUI ? "在 GitHub 上查看 ViceHook 安装说明和 SDK。" : "Open the ViceHook setup guide and SDK on GitHub." });
+    }
+    pad.append(actions);
+    card.append(pad);
+    sec.append(card);
+    d.append(sec);
+    return;
   }
+
   if (m.id === "vi-body") {
-    d.append(el("div", "section-title", (chineseUI ? "CBBE / HIMBO / BodySlide 预设安装器" : "CBBE / HIMBO / BodySlide Preset Installer")));
+    const sec = el("div", "section-block");
+    sec.append(el("div", "section-title", (chineseUI ? "CBBE / HIMBO / BodySlide 预设安装器" : "CBBE / HIMBO / BodySlide Preset Installer")));
+    const card = el("div", "card");
+    const pad = el("div", "card-pad");
+    pad.append(el("div", "card-sub", chineseUI
+      ? "打开 VI-Body-Preset-Installer.exe，可拖放 Skyrim CBBE / 3BA / BHUNP / UNP / HIMBO / OBody 的 .xml 或 .zip 预设（追加到已安装预设库中，不会覆盖）。"
+      : "Launch VI-Body-Preset-Installer.exe to drag & drop CBBE / 3BA / BHUNP / UNP / HIMBO / OBody .xml or .zip presets into your library without overwriting."));
     const actions = el("div", "actions-row");
     const instBtn = el("button", "btn primary", (chineseUI ? "打开预设安装器" : "Open Preset Installer"));
+    instBtn.type = "button";
     instBtn.disabled = !S.root;
     const openInstaller = async () => {
       if (!S.root) { toast((chineseUI ? "请先选择你的启动器文件夹（安装标签页）。" : "Pick your launcher folder first (Install tab).")); return; }
@@ -619,11 +715,12 @@ function renderMods() {
     actions.append(instBtn);
     zones[1].push({
       el: instBtn,
-      help: (chineseUI ? "打开 VI-Body-Preset-Installer.exe，可拖放 Skyrim CBBE / 3BA / BHUNP / UNP / HIMBO / OBody 的 .xml 或 .zip 预设（追加到已安装预设库中，不会覆盖）。" : "Opens VI-Body-Preset-Installer.exe to drag & drop Skyrim CBBE / 3BA / BHUNP / UNP / HIMBO / OBody .xml or .zip presets (adds onto your installed library without overwriting)."),
+      help: (chineseUI ? "打开 VI-Body-Preset-Installer.exe。" : "Opens VI-Body-Preset-Installer.exe."),
       act: openInstaller,
       disabled: !S.root,
     });
     const dirBtn = el("button", "btn", (chineseUI ? "打开预设文件夹" : "Open presets folder"));
+    dirBtn.type = "button";
     dirBtn.disabled = !S.root;
     const openDir = async () => {
       if (!S.root) { toast((chineseUI ? "请先选择你的启动器文件夹（安装标签页）。" : "Pick your launcher folder first (Install tab).")); return; }
@@ -637,115 +734,131 @@ function renderMods() {
       act: openDir,
       disabled: !S.root,
     });
-    d.append(actions);
+    pad.append(actions);
+    card.append(pad);
+    sec.append(card);
+    d.append(sec);
   }
+
   if (m.id === "intimacy") {
-    const warn = el("div", "patch-card warn");
-    warn.append(el(
+    const warnCard = el("div", "card warn");
+    const warnPad = el("div", "card-pad");
+    warnPad.append(el(
       "div",
-      "patch-status",
+      "card-status",
       (chineseUI ? "开发中兼容性提示：与 VISF 同时启用其它模组可能引发错误或冲突。如果遇到问题，请在使用 VISF 时禁用其它模组。未来更新还会加入更多角色和选项。" : "WIP Compatibility Notice: Having other mods enabled alongside VISF may potentially cause bugs or conflicts. If you run into issues, disable other mods while using VISF. More partners and options are coming in future updates.")
     ));
-    warn.append(el(
+    warnPad.append(el(
       "div",
-      "patch-path",
+      "card-sub",
       (chineseUI ? "Mandy 身体与 Pester 界面美术：VISF 会在运行时自动为 Mandy 换上肤色匹配的阴道与乳头 —— 点击下方的一键补丁，可获得 Pester 的 50 张 AI 头像 + 自定义 Pester/Fappages 手机图标，以及 Mandy 配套的胸部乳晕。" : "Mandy Body & Pester UI Art: VISF automatically equips Mandy's skin-tone-matched vagina & nipples at runtime — click the 1-click patchers below for Pester's 50 AI portraits + custom Pester/Fappages phone icons and Mandy's matching chest areolas.")
     ));
-    d.append(warn);
+    warnCard.append(warnPad);
+    d.append(warnCard);
 
     const pp = S.pester_patch || { state: "not_set", game_dir: null, ttpf_path: null, backup: false, detail: "" };
-    const pTitle = el("div", "section-title", (chineseUI ? "Pester 与 Fappages 界面美术补丁" : "Pester & Fappages UI Art Patch"));
-    pTitle.id = "pester-patch-section";
-    d.append(pTitle);
-    const pCard = el("div", "patch-card " + (pp.state === "patched" ? "ok" : pp.state === "stock" ? "warn" : pp.state === "unknown" ? "bad" : ""));
+    const pSec = el("div", "section-block");
+    pSec.id = "pester-patch-section";
+    pSec.append(el("div", "section-title", (chineseUI ? "Pester 与 Fappages 界面美术补丁" : "Pester & Fappages UI Art Patch")));
+    const pCard = el("div", "card " + (pp.state === "patched" ? "ok" : pp.state === "stock" ? "warn" : pp.state === "unknown" ? "bad" : ""));
+    const pPad = el("div", "card-pad");
     const pStatusText = pp.state === "patched"
       ? (chineseUI ? "已打补丁 —— 已安装 50 张 Pester AI 头像 + 自定义 Pester（火焰）与 Fappages（\"FP\"）手机图标。" : "Patched — 50 Pester AI profile portraits + custom Pester (flame) & Fappages (\"FP\") phone icons installed.")
       : pp.state === "stock"
         ? (chineseUI ? "未打补丁 —— 原版游戏只有占位的图标/卡片。请点击下方的应用按钮（约 0.5 秒，会自动备份原始文件）。" : "Not patched — stock game has placeholder icons/cards. Click Apply below (takes ~0.5s, backs up original automatically).")
         : pp.detail || (chineseUI ? "请选择你的 Xbox 版游戏文件夹，以便为 Pester 头像和自定义手机应用图标打补丁。" : "Pick your the Xbox title game folder to patch Pester portraits & custom phone app icons.");
-    pCard.append(el("div", "patch-status", pStatusText));
-    if (pp.game_dir) {
-      pCard.append(el("div", "patch-path", pp.game_dir));
-    }
-    d.append(pCard);
+    pPad.append(el("div", "card-status", pStatusText));
+    if (pp.game_dir) pPad.append(el("div", "mono-path", pp.game_dir));
 
     const pActions = el("div", "actions-row");
     if (pp.state !== "patched") {
       const pApplyBtn = el("button", "btn primary", busy ? (chineseUI ? "正在打补丁…" : "Patching…") : (chineseUI ? "应用 Pester 与 Fappages 界面补丁" : "Apply Pester & Fappages UI Patch"));
+      pApplyBtn.type = "button";
       pApplyBtn.disabled = busy || S.running || pp.state === "unknown";
       pApplyBtn.onclick = () => applyPesterPatch(false);
       pActions.append(pApplyBtn);
       zones[1].push({
         el: pApplyBtn,
-        help: (chineseUI ? `备份 data\\ttdb\\ui\\ttdb_ui.ttpf（.6sex-orig），并仅修补 52 个未使用的槽位，写入 50 张 Pester AI 头像 + 自定义 Pester 与 Fappages 手机图标。` : `Backs up data\\ttdb\\ui\\ttdb_ui.ttpf (.6sex-orig) and patches ONLY 52 unused slots with 50 Pester AI portraits + custom Pester & Fappages phone icons.`),
+        help: (chineseUI ? `备份 data\\ttdb\\ui\\ttdb_ui.ttpf（.6sex-orig），并仅修补 52 个未使用的槽位。` : `Backs up data\\ttdb\\ui\\ttdb_ui.ttpf (.6sex-orig) and patches ONLY 52 unused slots.`),
         act: () => applyPesterPatch(false),
         disabled: pApplyBtn.disabled,
       });
     } else if (pp.backup) {
       const pRestBtn = el("button", "btn", busy ? (chineseUI ? "正在还原…" : "Restoring…") : (chineseUI ? "还原原始 UI 归档" : "Restore Original UI Archive"));
+      pRestBtn.type = "button";
       pRestBtn.disabled = busy || S.running;
       pRestBtn.onclick = restorePesterPatch;
       pActions.append(pRestBtn);
       zones[1].push({
         el: pRestBtn,
-        help: (chineseUI ? `从 ttdb_ui.ttpf.6sex-orig 还原未经修改的原版 ttdb_ui.ttpf。` : `Restores the untouched stock ttdb_ui.ttpf from ttdb_ui.ttpf.6sex-orig.`),
+        help: (chineseUI ? `从 ttdb_ui.ttpf.6sex-orig 还原原版 ttdb_ui.ttpf。` : `Restores stock ttdb_ui.ttpf from ttdb_ui.ttpf.6sex-orig.`),
         act: restorePesterPatch,
         disabled: pRestBtn.disabled,
       });
     }
-    d.append(pActions);
+    if (pActions.childElementCount) pPad.append(pActions);
+    pCard.append(pPad);
+    pSec.append(pCard);
+    d.append(pSec);
   }
+
   if (m.id === "undress-wardrobe" || m.id === "intimacy" || m.id === "vi-body") {
     const mp = S.mandy_patch || { state: "not_set", game_dir: null, ttpf_path: null, backup: false, detail: "" };
-    d.append(el("div", "section-title", (chineseUI ? "Mandy 皮肤与乳晕贴图补丁" : "Mandy Skin & Areola Texture Patch")));
-    const card = el("div", "patch-card " + (mp.state === "patched" ? "ok" : mp.state === "stock" ? "warn" : mp.state === "unknown" ? "bad" : ""));
+    const mSec = el("div", "section-block");
+    mSec.append(el("div", "section-title", (chineseUI ? "Mandy 皮肤与乳晕贴图补丁" : "Mandy Skin & Areola Texture Patch")));
+    const card = el("div", "card " + (mp.state === "patched" ? "ok" : mp.state === "stock" ? "warn" : mp.state === "unknown" ? "bad" : ""));
+    const pad = el("div", "card-pad");
     const statusText = mp.state === "patched"
       ? (chineseUI ? "已打补丁 —— Mandy 的胸部皮肤已换上肤色匹配的玫瑰棕色乳晕。" : "Patched — Mandy's chest skin has tone-matched rosy-tan areolas.")
       : mp.state === "stock"
         ? (chineseUI ? "未打补丁 —— 原版游戏中 Mandy 没有绘制乳晕。请点击下方的应用按钮（会自动备份原始文件）。" : "Not patched — stock game has no painted areolas on Mandy. Click Apply below (backs up original automatically).")
         : mp.detail || (chineseUI ? "请选择你的 Xbox 版游戏文件夹，以便为 Mandy 的胸部贴图打补丁。" : "Pick your the Xbox title game folder to patch Mandy's chest texture.");
-    card.append(el("div", "patch-status", statusText));
-    if (mp.game_dir) {
-      card.append(el("div", "patch-path", mp.game_dir));
-    }
-    d.append(card);
+    pad.append(el("div", "card-status", statusText));
+    if (mp.game_dir) pad.append(el("div", "mono-path", mp.game_dir));
 
     const actions = el("div", "actions-row");
     if (mp.state !== "patched") {
       const applyBtn = el("button", "btn primary", busy ? (chineseUI ? "正在打补丁…" : "Patching…") : (chineseUI ? "应用 Mandy 乳晕补丁" : "Apply Mandy Areola Patch"));
+      applyBtn.type = "button";
       applyBtn.disabled = busy || S.running || mp.state === "unknown";
       applyBtn.onclick = applyMandyPatch;
       actions.append(applyBtn);
       zones[1].push({
         el: applyBtn,
-        help: (chineseUI ? `备份 data\\ttdb\\peds\\ttdb_peds_1_3.ttpf（.6sex-orig），并仅修补 Mandy 的胸部漫反射贴图（#988），换上玫瑰棕色乳晕。` : `Backs up data\\ttdb\\peds\\ttdb_peds_1_3.ttpf (.6sex-orig) and patches ONLY Mandy's chest diffuse (#988) with rosy-tan areolas.`),
+        help: (chineseUI ? `备份并修补 Mandy 的胸部漫反射贴图。` : `Backs up and patches Mandy's chest diffuse texture.`),
         act: applyMandyPatch,
         disabled: applyBtn.disabled,
       });
     } else if (mp.backup) {
       const restBtn = el("button", "btn", busy ? (chineseUI ? "正在还原…" : "Restoring…") : (chineseUI ? "还原原始贴图" : "Restore Original Texture"));
+      restBtn.type = "button";
       restBtn.disabled = busy || S.running;
       restBtn.onclick = restoreMandyPatch;
       actions.append(restBtn);
       zones[1].push({
         el: restBtn,
-        help: (chineseUI ? `从 ttdb_peds_1_3.ttpf.6sex-orig 还原未经修改的原版 ttdb_peds_1_3.ttpf。` : `Restores the untouched stock ttdb_peds_1_3.ttpf from ttdb_peds_1_3.ttpf.6sex-orig.`),
+        help: (chineseUI ? `从备份还原原始贴图。` : `Restores original texture from backup.`),
         act: restoreMandyPatch,
         disabled: restBtn.disabled,
       });
     }
-    const dirBtn = el("button", "btn", mp.game_dir ? (chineseUI ? "更改 Xbox 版游戏文件夹" : "Change the Xbox title Folder") : (chineseUI ? "选择 Xbox 版游戏文件夹" : "Pick the Xbox title Folder"));
+    const dirBtn = el("button", "btn", mp.game_dir ? (chineseUI ? "更改 Xbox 版游戏文件夹" : "Change Game Folder") : (chineseUI ? "选择 Xbox 版游戏文件夹" : "Pick Game Folder"));
+    dirBtn.type = "button";
     dirBtn.disabled = busy || S.running;
     dirBtn.onclick = pickGameDir;
     actions.append(dirBtn);
     zones[1].push({
       el: dirBtn,
-      help: (chineseUI ? "选择你的 Xbox 版游戏文件夹（即包含 data\\ttdb\\peds\\ttdb_peds_1_3.ttpf 的文件夹）。" : "Pick your the Xbox title game folder (the folder containing data\\ttdb\\peds\\ttdb_peds_1_3.ttpf)."),
+      help: (chineseUI ? "选择你的 Xbox 版游戏文件夹。" : "Pick your game folder."),
       act: pickGameDir,
       disabled: dirBtn.disabled,
     });
-    d.append(actions);
+    pad.append(actions);
+    card.append(pad);
+    mSec.append(card);
+    d.append(mSec);
   }
+
   if (m.id === "intimacy") {
     const kb = S.visf_keybinds || {
       preset: "default",
@@ -755,15 +868,18 @@ function renderMods() {
       pad: {},
       ini_path: null,
     };
-    d.append(el("div", "section-title", (chineseUI ? "VISF 控制与按键绑定（实时热重载）" : "VISF Controls & Keybinds (Live Hot-Reload)")));
-    const kbCard = el("div", "patch-card");
+    const kbSec = el("div", "section-block");
+    kbSec.append(el("div", "section-title", (chineseUI ? "VISF 控制与按键绑定（实时热重载）" : "VISF Controls & Keybinds (Live Hot-Reload)")));
+    const kbCard = el("div", "card");
+    const kbPad = el("div", "card-pad");
 
-    const devRow = el("div", "launcher-switch");
+    const devRow = el("div", "pill-group");
     [
       ["keyboard", (chineseUI ? "键盘 + 鼠标" : "Keyboard + Mouse")],
       ["controller", (chineseUI ? "手柄（Xbox / PlayStation）" : "Controller (Xbox / PlayStation)")],
     ].forEach(([did, dlbl]) => {
       const db = el("button", "pill-btn" + (kbDeviceTab === did ? " active" : ""), dlbl);
+      db.type = "button";
       db.onclick = () => {
         kbDeviceTab = did;
         capturingKeyAction = null;
@@ -774,15 +890,15 @@ function renderMods() {
       };
       devRow.append(db);
     });
-    kbCard.append(devRow);
+    kbPad.append(devRow);
 
     const isPromptCapture = capturingKeyAction === "spend_time" || capturingKeyAction === "send_home";
     const promptKeyList = (kb.prompt_keys && kb.prompt_keys.length)
       ? kb.prompt_keys.join(", ")
       : "F, Space, Shift, R, Tab, Q, RMB, LMB, Ctrl, C, E, Up, Down, Left, V";
-    kbCard.append(el(
+    kbPad.append(el(
       "div",
-      "patch-status",
+      capturingKeyAction || capturingPadAction ? "card-status" : "card-sub",
       capturingKeyAction
         ? (isPromptCapture
             ? (chineseUI ? `原生提示键帽绑定 —— 按下或组合 bindings.ini 中的按键（${promptKeyList}）（Esc 取消）…` : `Native prompt keycap bind — press or combine keys from your bindings.ini (${promptKeyList}) (Esc to cancel)...`)
@@ -793,12 +909,10 @@ function renderMods() {
             ? (chineseUI ? "选择手柄预设，或点击下方任一绑定 —— 轻按一个按钮（如 Y），或按住一个再按另一个组成组合键（如 LB+Y、LT+X、L3+Y）。会保存到 intimacy-keys.ini 并在游戏内实时生效。" : "Pick a controller preset or click any bind below — tap one button (e.g. Y) or hold one + press another for any combo (e.g. LB+Y, LT+X, L3+Y). Saves to intimacy-keys.ini and applies live in-game.")
             : (chineseUI ? "选择键鼠预设，或点击下方任一绑定 —— 轻按一个按键、按住 Ctrl/Shift/Alt + 按键组成组合键（如 Ctrl+E、Ctrl+R）、点击 Mouse4/Mouse5/MMB/RMB，或使用滚轮。「共度时光」和「送回家」使用原生 bindings.ini 键帽图标。" : "Pick a KB+M preset or click any bind below — tap a key, hold Ctrl/Shift/Alt + key for a combo (e.g. Ctrl+E, Ctrl+R), click Mouse4/Mouse5/MMB/RMB, or scroll wheel. Spend Time & Send Home use native bindings.ini keycap icons.")
     ));
-    if (kb.ini_path) {
-      kbCard.append(el("div", "patch-path", kb.ini_path));
-    }
+    if (kb.ini_path) kbPad.append(el("div", "mono-path", kb.ini_path));
 
     if (kbDeviceTab === "keyboard") {
-      const presetRow = el("div", "launcher-switch");
+      const presetRow = el("div", "pill-group");
       [
         ["default", (chineseUI ? "默认（全键盘）" : "Default (Full KB)")],
         ["tkl", (chineseUI ? "TKL / 60%（无小键盘）" : "TKL / 60% (No Numpad)")],
@@ -807,6 +921,7 @@ function renderMods() {
         ["vodka_tkl", (chineseUI ? "TKL（无 F7/F10）" : "TKL (No F7/F10)")],
       ].forEach(([pid, plbl]) => {
         const pb = el("button", "pill-btn" + (kb.preset === pid ? " active" : ""), plbl);
+        pb.type = "button";
         pb.disabled = !S.root || busy;
         pb.onclick = async () => {
           capturingKeyAction = null;
@@ -817,23 +932,27 @@ function renderMods() {
         };
         presetRow.append(pb);
       });
-      kbCard.append(presetRow);
+      kbPad.append(presetRow);
 
       keyboardGroups().forEach((grp) => {
-        kbCard.append(el("div", "det-label", grp.title));
+        kbPad.append(el("div", "kb-group-title", grp.title));
         const grid = el("div", "kb-grid");
         grp.items.forEach(([act, lbl]) => {
           const row = el("div", "kb-row");
-          row.append(el("span", "kb-lbl", lbl));
+          const lblEl = el("span", "kb-lbl", lbl);
+          lblEl.title = lbl;
+          row.append(lblEl);
           const isCap = capturingKeyAction === act;
           const curVal = (kb.keys && kb.keys[act]) || "None";
           const isPromptDefault = (act === "spend_time" || act === "send_home") && curVal === "None";
           const capText = kbCapMod ? (chineseUI ? `${kbCapMod}+…（或松开）` : `${kbCapMod}+… (or release)`) : (chineseUI ? "按下按键 / 鼠标…" : "Press key / mouse…");
           const displayVal = isCap ? capText : (isPromptDefault ? (chineseUI ? "游戏提示按键" : "Game Prompt") : (curVal === "None" ? (chineseUI ? "无" : "None") : curVal));
           const kbtn = el("button", "kb-btn" + (isCap ? " capturing" : ""), displayVal);
+          kbtn.type = "button";
           kbtn.disabled = !S.root || busy;
           kbtn.onclick = () => startKeyCapture(act);
           const clr = el("button", "kb-clear", "×");
+          clr.type = "button";
           clr.title = isPromptDefault ? (chineseUI ? "已在使用游戏提示按键" : "Already using Game Prompt") : (chineseUI ? "重置为无 / 游戏提示按键" : "Reset to None / Game Prompt");
           clr.disabled = !S.root || busy || curVal === "None";
           clr.onclick = async () => {
@@ -845,16 +964,17 @@ function renderMods() {
           row.append(kbtn, clr);
           grid.append(row);
         });
-        kbCard.append(grid);
+        kbPad.append(grid);
       });
     } else {
-      const padPresetRow = el("div", "launcher-switch");
+      const padPresetRow = el("div", "pill-group");
       [
         ["standard", (chineseUI ? "标准（LB 动作 / RB 移动）" : "Standard (LB Actions / RB Move)")],
         ["swapped", (chineseUI ? "互换（RB 动作 / LB 移动）" : "Swapped (RB Actions / LB Move)")],
         ...(S.vise ? [["vise", "VISE"]] : []),
       ].forEach(([pid, plbl]) => {
         const pb = el("button", "pill-btn" + (kb.pad_preset === pid ? " active" : ""), plbl);
+        pb.type = "button";
         pb.disabled = !S.root || busy;
         pb.onclick = async () => {
           capturingKeyAction = null;
@@ -866,23 +986,27 @@ function renderMods() {
         };
         padPresetRow.append(pb);
       });
-      kbCard.append(padPresetRow);
+      kbPad.append(padPresetRow);
 
       controllerGroups().forEach((grp) => {
-        kbCard.append(el("div", "det-label", grp.title));
+        kbPad.append(el("div", "kb-group-title", grp.title));
         const grid = el("div", "kb-grid");
         grp.items.forEach(([act, lbl]) => {
           const row = el("div", "kb-row");
-          row.append(el("span", "kb-lbl", lbl));
+          const lblEl = el("span", "kb-lbl", lbl);
+          lblEl.title = lbl;
+          row.append(lblEl);
           const isCap = capturingPadAction === act;
           const curVal = (kb.pad && kb.pad[act]) || "None";
           const isPromptDefault = (act === "pad_spend_time" || act === "pad_send_home") && curVal === "None";
           const capText = padCapFirstBtn ? (chineseUI ? `${padCapFirstBtn}+…（或松开）` : `${padCapFirstBtn}+… (or release)`) : (chineseUI ? "按下按钮…" : "Press button…");
           const displayVal = isCap ? capText : (isPromptDefault ? (chineseUI ? "游戏提示按键" : "Game Prompt") : (curVal === "None" ? (chineseUI ? "无" : "None") : curVal));
           const pbtn = el("button", "kb-btn" + (isCap ? " capturing" : ""), displayVal);
+          pbtn.type = "button";
           pbtn.disabled = !S.root || busy;
           pbtn.onclick = () => startPadCapture(act);
           const clr = el("button", "kb-clear", "×");
+          clr.type = "button";
           clr.title = isPromptDefault ? (chineseUI ? "已在使用游戏提示按键" : "Already using Game Prompt") : (chineseUI ? "重置为无 / 游戏提示按键" : "Reset to None / Game Prompt");
           clr.disabled = !S.root || busy || curVal === "None";
           clr.onclick = async () => {
@@ -894,10 +1018,12 @@ function renderMods() {
           row.append(pbtn, clr);
           grid.append(row);
         });
-        kbCard.append(grid);
+        kbPad.append(grid);
       });
     }
-    d.append(kbCard);
+    kbCard.append(kbPad);
+    kbSec.append(kbCard);
+    d.append(kbSec);
   }
 }
 
@@ -939,7 +1065,9 @@ function renderInstall() {
   }
 
   $("root-path").textContent = S.root || (chineseUI ? "尚未选择" : "Not picked yet");
-  $("step1").classList.toggle("done", !!S.root);
+  const step1Done = !!S.root;
+  $("step1").classList.toggle("done", step1Done);
+  $("step1").querySelector(".step-num").textContent = step1Done ? "✓" : "1";
   $("btn-pick").textContent = S.root ? (chineseUI ? "更改" : "Change") : (chineseUI ? "浏览" : "Browse");
   const ls = $("larp-state");
   const ubtn = $("btn-update-larp");
@@ -991,7 +1119,9 @@ function renderInstall() {
   if (S.vise) st.textContent += chineseUI
     ? " 已检测到 VISE。保留其 XInput 文件，6sex 由 LARP 的原生模组加载器启动。"
     : " VISE keeps XInput. LARP loads 6sex from bin\\mods.";
-  $("step2").classList.toggle("done", !!S.installed && !!S.up_to_date);
+  const step2Done = !!S.installed && !!S.up_to_date;
+  $("step2").classList.toggle("done", step2Done);
+  $("step2").querySelector(".step-num").textContent = step2Done ? "✓" : "2";
   $("btn-install").textContent = btn;
   $("btn-install").disabled = !S.root || busy || S.running || blocked;
   // Local .zip manual install link is shown once a valid folder is picked (works offline / custom builds).
@@ -1010,17 +1140,18 @@ function renderInstall() {
         : (chineseUI ? "会先备份原始文件，以便随时还原。" : "The manager backs up the original files before installing.");
   $("install-hint").textContent = `${found}${baseDesc}`.trim();
   // Step 3/4
-  $("step3").classList.toggle("done", !!S.installed && Object.values(S.switches).some(Boolean));
+  const step3Done = !!S.installed && Object.values(S.switches).some(Boolean);
+  $("step3").classList.toggle("done", step3Done);
+  $("step3").querySelector(".step-num").textContent = step3Done ? "✓" : "3";
   $("btn-restore").disabled = !S.backup || busy || S.running;
 
   const steps = [
-    { el: $("step1"), btn: ubtn.hidden ? $("btn-pick") : ubtn, help: ubtn.hidden ? (chineseUI ? "告诉管理器你运行游戏所用的 LARP 文件夹。" : "Show the manager the LARP folder you play from.") : (chineseUI ? "直接从 larpcity/larp 更新 LARP，同时保留模组、launch.ps1/series-x.cmd/options.ini 设置、存档和着色器缓存。" : "Updates LARP directly from larpcity/larp while keeping mods, launch.ps1/series-x.cmd/options.ini settings, saves and shader cache intact.") },
+    { el: $("step1"), btn: ubtn.hidden ? $("btn-pick") : ubtn, help: ubtn.hidden ? (chineseUI ? "告诉管理器你运行游戏所用的 LARP 文件夹。" : "Show the manager the LARP folder you play from.") : (chineseUI ? "直接从 larpcity/larp 更新 LARP。" : "Updates LARP directly from larpcity/larp.") },
     { el: $("step2"), btn: $("btn-install"), help: blockedHelp() || (chineseUI ? "将模组支持安装到所选文件夹。" : "Installs mod support in the selected folder.") },
     { el: $("step3"), btn: $("btn-gomods"), help: (chineseUI ? "选择要启用哪些模组。" : "Pick which mods are on.") },
     { el: $("step4"), btn: $("btn-restore"), help: (chineseUI ? "移除模组 DLL，或还原备份的原始启动器文件。" : "Removes mod DLLs or restores backed-up original launcher files.") },
   ];
-  steps.forEach((s, i) => {
-    s.el.onmouseenter = () => { n.idx[0] = i; applyFocus(); };
+  steps.forEach((s) => {
     zones[0].push({ el: s.el, help: s.help, act: () => s.btn.click(), disabled: s.btn.disabled });
   });
 }
@@ -1041,9 +1172,10 @@ function renderSettings() {
   zones = [[], []];
   const list = $("settings-list");
   list.replaceChildren();
-  settingsRows().forEach((row, i) => {
-    const r = el("div", "row" + (i === n.idx[0] ? " selected" : ""));
-    r.append(el("span", "name", row.name));
+  const rows = settingsRows();
+  rows.forEach((row, i) => {
+    const r = el("div", "sidebar-item" + (i === n.idx[0] ? " selected" : ""));
+    r.append(el("span", "item-name", row.name));
     r.onclick = () => { n.zone = 0; n.idx[0] = i; n.idx[1] = 0; render(); };
     list.append(r);
     const enter = () => { if (zones[1].length) { n.zone = 1; n.idx[1] = 0; render(); } };
@@ -1052,119 +1184,145 @@ function renderSettings() {
 
   const d = $("settings-detail");
   d.replaceChildren();
-  const hero = el("div", "hero menu");
-  hero.append(el("h1", null, settingsRows()[n.idx[0]].name));
-  d.append(hero);
-  const addButton = (box, label, fn, help, disabled) => {
-    const b = el("button", "btn", label);
+  const curRow = rows[n.idx[0]];
+  const header = el("div", "detail-header");
+  header.append(el("h1", "detail-title", curRow.name));
+  if (curRow.help) header.append(el("p", "desc", curRow.help));
+  d.append(header);
+
+  const addButton = (box, label, fn, help, disabled, primary) => {
+    const b = el("button", "btn" + (primary ? " primary" : ""), label);
+    b.type = "button";
     b.disabled = !!disabled;
     b.onclick = fn;
     box.append(b);
     zones[1].push({ el: b, act: fn, help, disabled });
   };
 
+  const addKv = (card, k, v, mono) => {
+    const row = el("div", "kv-row");
+    row.append(el("span", "kv-k", k), el("span", "kv-v" + (mono ? " mono" : ""), v));
+    card.append(row);
+  };
+
   if (n.idx[0] === 0) {
-    if (!S.root) { d.append(el("div", "desc", (chineseUI ? "请先选择你的启动器文件夹（安装标签页）。" : "Pick your launcher folder first (Install tab)."))); return; }
-    if (!S.scripts.length) { d.append(el("div", "desc", (chineseUI ? "在你的启动器文件夹中没有找到启动文件。" : "No start files were found in your launcher folder."))); return; }
-    d.append(el("div", "section-title", (chineseUI ? "找到的启动文件" : "Start files found")));
-    const box = el("div", "switches");
+    if (!S.root) {
+      const c = el("div", "card");
+      const p = el("div", "card-pad");
+      p.append(el("div", "card-sub", (chineseUI ? "请先选择你的启动器文件夹（安装标签页）。" : "Pick your launcher folder first (Install tab).")));
+      c.append(p);
+      d.append(c);
+      return;
+    }
+    if (!S.scripts.length) {
+      const c = el("div", "card");
+      const p = el("div", "card-pad");
+      p.append(el("div", "card-sub", (chineseUI ? "在你的启动器文件夹中没有找到启动文件。" : "No start files were found in your launcher folder.")));
+      c.append(p);
+      d.append(c);
+      return;
+    }
+    const sec = el("div", "section-block");
+    sec.append(el("div", "section-title", (chineseUI ? "找到的启动文件" : "Start files found")));
+    const card = el("div", "card");
     S.scripts.forEach((name) => {
-      const r = el("div", "row");
-      r.append(el("span", "name", name));
       const used = name === S.start;
-      r.append(el("span", "val" + (used ? " on" : ""), used ? (chineseUI ? "使用中" : "In use") : ""));
+      const r = el("div", "switch-row");
+      const textCol = el("div", "switch-text");
+      textCol.append(el("span", "switch-label", name));
+      r.append(textCol, el("span", "radio-dot" + (used ? " on" : "")));
       const pick = async () => { S = await call("set_start", { name }); render(); };
       r.onclick = pick;
-      box.append(r);
+      card.append(r);
       zones[1].push({ el: r, act: pick, help: (chineseUI ? `“启动游戏”会运行 ${name}。` : `Play runs ${name}.`) });
     });
-    d.append(box);
+    sec.append(card);
+    d.append(sec);
   } else if (n.idx[0] === 1) {
-    const kv = el("div", "kv"); kv.append(el("b", null, (chineseUI ? "文件夹" : "Folder")), el("code", null, S.root || (chineseUI ? "尚未选择" : "Not picked yet")));
-    const kv2 = el("div", "kv"); kv2.append(el("b", null, (chineseUI ? "模组选择文件" : "Mod choices file")), el("code", null, S.ini || "-"));
-    const kv3 = el("div", "kv"); kv3.append(el("b", null, (chineseUI ? "启动器程序" : "Launcher program")), el("code", null, S.exe_name || "-"));
-    d.append(kv, kv3, kv2);
+    const card = el("div", "card");
+    addKv(card, chineseUI ? "文件夹" : "Folder", S.root || (chineseUI ? "尚未选择" : "Not picked yet"), true);
+    addKv(card, chineseUI ? "启动器程序" : "Launcher program", S.exe_name || "-", true);
+    addKv(card, chineseUI ? "模组选择文件" : "Mod choices file", S.ini || "-", true);
+    d.append(card);
     const box = el("div", "actions-row");
-    addButton(box, (chineseUI ? "打开文件夹" : "Open folder"), () => call("open_folder"), (chineseUI ? "在资源管理器中打开启动器文件夹。" : "Opens the launcher folder in Explorer."), !S.root);
+    addButton(box, (chineseUI ? "打开文件夹" : "Open folder"), () => call("open_folder"), (chineseUI ? "在资源管理器中打开启动器文件夹。" : "Opens the launcher folder in Explorer."), !S.root, true);
     addButton(box, S.root ? (chineseUI ? "更改" : "Change") : (chineseUI ? "浏览" : "Browse"), pickFolder, (chineseUI ? "选择另一个启动器文件夹。" : "Pick a different launcher folder."));
     d.append(box);
   } else if (n.idx[0] === 2) {
-    const kv = el("div", "kv"); kv.append(el("b", null, (chineseUI ? "模组列表" : "Mod list")), el("span", null, S.catalog_source === "online" ? (chineseUI ? `在线：最新发布（${S.release_repo}）` : `Online: newest release (${S.release_repo})`) : (chineseUI ? "内置（尚未在线检查）" : "Built in (not checked online yet)")));
-    const kv2 = el("div", "kv"); kv2.append(el("b", null, (chineseUI ? "最新模组包" : "Newest mod pack")), el("span", null, "v" + S.catalog.version + (S.catalog.universal ? (chineseUI ? "（通用 DLL）" : " (Universal DLL)") : S.catalog.package ? "" : (chineseUI ? "（暂无可下载文件）" : " (no download yet)"))));
+    const card = el("div", "card");
+    addKv(card, chineseUI ? "模组列表" : "Mod list", S.catalog_source === "online" ? (chineseUI ? `在线：最新发布（${S.release_repo}）` : `Online: newest release (${S.release_repo})`) : (chineseUI ? "内置（尚未在线检查）" : "Built in (not checked online yet)"));
+    addKv(card, chineseUI ? "最新模组包" : "Newest mod pack", "v" + S.catalog.version + (S.catalog.universal ? (chineseUI ? "（通用 DLL）" : " (Universal DLL)") : S.catalog.package ? "" : (chineseUI ? "（暂无可下载文件）" : " (no download yet)")));
     const instText = !S.installed
       ? (chineseUI ? "否" : "No")
       : (S.installed === "outdated" || S.installed === "custom")
         ? (chineseUI ? `已过期（${S.install_mode || "universal"}）→ 可更新到 v${S.catalog.version}` : `Outdated (${S.install_mode || "universal"}) → v${S.catalog.version} available`)
         : (chineseUI ? `v${S.installed}（${S.install_mode || "legacy"}）` : `v${S.installed} (${S.install_mode || "legacy"})`);
-    const kv3 = el("div", "kv"); kv3.append(el("b", null, (chineseUI ? "已安装模组" : "Installed mods")), el("span", null, instText));
+    addKv(card, chineseUI ? "已安装模组" : "Installed mods", instText);
     const isVodkaUpd = S.launcher && S.launcher.family === "VODKA";
-    const kv4 = el("div", "kv");
     if (isVodkaUpd) {
-      kv4.append(el("b", null, "VODKA"), el("span", null, localizeMessage(S.launcher.message)));
+      addKv(card, "VODKA", localizeMessage(S.launcher.message));
     } else {
-      kv4.append(el("b", null, (chineseUI ? "上游 LARP" : "Upstream LARP")), el("span", null, S.larp_update ? (S.larp_update.available ? (chineseUI ? `可更新：v${S.larp_update.current} → v${S.larp_update.latest}` : `v${S.larp_update.current} → v${S.larp_update.latest} available`) : (chineseUI ? `v${S.larp_update.current}（已是最新）` : `v${S.larp_update.current} (up to date)`)) : (chineseUI ? "尚未检查" : "Not checked yet")));
+      addKv(card, chineseUI ? "上游 LARP" : "Upstream LARP", S.larp_update ? (S.larp_update.available ? (chineseUI ? `可更新：v${S.larp_update.current} → v${S.larp_update.latest}` : `v${S.larp_update.current} → v${S.larp_update.latest} available`) : (chineseUI ? `v${S.larp_update.current}（已是最新）` : `v${S.larp_update.current} (up to date)`)) : (chineseUI ? "尚未检查" : "Not checked yet"));
     }
-    const kv5 = el("div", "kv"); kv5.append(el("b", null, (chineseUI ? "管理器版本" : "Manager version")), el("span", null, "v" + (S.manager_version || "0.1.0") + (S.manager_update_available && S.catalog.manager ? (chineseUI ? ` → 可更新到 v${S.catalog.manager.version}` : ` → v${S.catalog.manager.version} available`) : (chineseUI ? "（已是最新）" : " (up to date)"))));
-    d.append(kv, kv2, kv3, kv4, kv5);
+    addKv(card, chineseUI ? "管理器版本" : "Manager version", "v" + (S.manager_version || "0.1.0") + (S.manager_update_available && S.catalog.manager ? (chineseUI ? ` → 可更新到 v${S.catalog.manager.version}` : ` → v${S.catalog.manager.version} available`) : (chineseUI ? "（已是最新）" : " (up to date)")));
+    d.append(card);
+
+    if (!isVodkaUpd) {
+      const optCard = el("div", "card");
+      const r = el("div", "switch-row");
+      r.setAttribute("role", "switch");
+      r.setAttribute("aria-checked", S.auto_update_mods ? "true" : "false");
+      const textCol = el("div", "switch-text");
+      textCol.append(
+        el("span", "switch-label", chineseUI ? "自动更新模组" : "Auto-update mods"),
+        el("div", "switch-help", chineseUI ? `开启后，每次启动都会自动下载并安装 ${S.release_repo} 上更新的模组包。` : `Automatically downloads and installs newer mod packs from ${S.release_repo} on launch.`)
+      );
+      r.append(textCol, el("span", "toggle" + (S.auto_update_mods ? " on" : "")));
+      const toggleAuto = async () => { S = await call("set_auto_update_mods", { on: !S.auto_update_mods }); render(); };
+      r.onclick = toggleAuto;
+      optCard.append(r);
+      d.append(optCard);
+      zones[1].push({ el: r, act: toggleAuto, left: () => S.auto_update_mods && toggleAuto(), right: () => !S.auto_update_mods && toggleAuto() });
+    }
+
     const box = el("div", "actions-row");
-    if (!isVodkaUpd) addButton(
-      box,
-      S.auto_update_mods ? (chineseUI ? "自动更新模组：开" : "Auto-update mods: On") : (chineseUI ? "自动更新模组：关" : "Auto-update mods: Off"),
-      async () => { S = await call("set_auto_update_mods", { on: !S.auto_update_mods }); render(); },
-      (chineseUI ? `开启后，每次启动都会自动下载并安装 ${S.release_repo} 上更新的模组包。` : `When on, automatically downloads and installs newer mod packs from ${S.release_repo} on launch.`)
-    );
-    addButton(box, (chineseUI ? "检查更新" : "Check for updates"), checkUpdates, (chineseUI ? `检查 ${S.release_repo} 与 larpcity/larp 是否有更新的发布版本。` : `Checks ${S.release_repo} and larpcity/larp for newer releases.`));
+    addButton(box, (chineseUI ? "检查更新" : "Check for updates"), checkUpdates, (chineseUI ? `检查 ${S.release_repo} 与 larpcity/larp 是否有更新的发布版本。` : `Checks ${S.release_repo} and larpcity/larp for newer releases.`), false, true);
     if (S.installed && !S.up_to_date && !S.running && (!S.launcher || S.launcher.ok)) {
-      addButton(box, (chineseUI ? `将模组更新到 v${S.catalog.version}` : `Update Mods to v${S.catalog.version}`), install, (chineseUI ? "下载最新的模组 DLL 和模组包并安装到你的启动器文件夹。" : "Downloads and installs the newest mod DLLs and packs into your launcher folder."));
+      addButton(box, (chineseUI ? `将模组更新到 v${S.catalog.version}` : `Update Mods to v${S.catalog.version}`), install, (chineseUI ? "下载最新的模组 DLL 和模组包并安装到你的启动器文件夹。" : "Downloads and installs the newest mod DLLs and packs into your launcher folder."), false, true);
     }
     if (S.manager_update_available && S.catalog.manager) {
-      addButton(box, (chineseUI ? `将管理器更新到 v${S.catalog.manager.version}` : `Update Manager to v${S.catalog.manager.version}`), updateManager, (chineseUI ? "下载并替换 6sex Mod Manager，然后重启。" : "Downloads and replaces 6sex Mod Manager, then restarts."));
+      addButton(box, (chineseUI ? `将管理器更新到 v${S.catalog.manager.version}` : `Update Manager to v${S.catalog.manager.version}`), updateManager, (chineseUI ? "下载并替换 6sex Mod Manager，然后重启。" : "Downloads and replaces 6sex Mod Manager, then restarts."), false, true);
     }
     addButton(box, (chineseUI ? "模组发布页" : "Mod releases"), () => call("open_releases"), (chineseUI ? "在浏览器中打开 6sex-mods 的发布页面。" : "Opens the 6sex-mods release page in your browser."));
     addButton(box, (chineseUI ? "LARP 发布页" : "LARP releases"), () => call("open_larp_releases"), (chineseUI ? "在浏览器中打开 github.com/larpcity/larp/releases。" : "Opens github.com/larpcity/larp/releases in your browser."));
     d.append(box);
   } else {
-    d.append(el("div", "desc",
+    const card = el("div", "card");
+    const pad = el("div", "card-pad");
+    pad.append(el("p", "desc",
       (chineseUI ? "6sex Mod Manager 会把模组所用的启动器版本放到合适位置、备份被替换的文件，并开关各个模组。" : "6sex Mod Manager puts the mods' launcher build in place, keeps a backup of what it replaces, and switches mods on and off. ") +
       (chineseUI ? "所有下载都只来自模组自己的 GitHub 发布页面，而且每次下载在改动任何东西之前都会校验（sha256）。" : "Downloads come only from the mods' own GitHub release page, and every download is checked (sha256) before anything is changed. ") +
       (chineseUI ? "它不需要管理员权限，不会改动你启动器文件夹之外的任何内容，也不会在后台运行任何程序。" : "It needs no administrator rights, changes nothing outside your launcher folder, and runs nothing in the background.")));
-    d.append(el("div", "desc", (chineseUI ? "基于 GPL-3.0 许可的自由软件。字体：Anton 与 Barlow Condensed（SIL Open Font License）。" : "Free software under the GPL-3.0 licence. Fonts: Anton and Barlow Condensed (SIL Open Font License).")));
+    pad.append(el("p", "card-sub", (chineseUI ? "基于 GPL-3.0 许可的自由软件。" : "Free software under the GPL-3.0 licence.")));
+    card.append(pad);
+    d.append(card);
   }
 }
 
-// ------------------------------------------------------------------ focus + help
+// ------------------------------------------------------------------ focus
 
 function applyFocus() {
-  document.querySelectorAll(".focus").forEach((e) => e.classList.remove("focus"));
-  document.body.classList.toggle("zone-list", nav[tab].zone === 0);
+  document.querySelectorAll(".kb-focus").forEach((e) => e.classList.remove("kb-focus"));
   const n = nav[tab];
   let z = zones[n.zone] || [];
   if (!z.length && n.zone === 1) { n.zone = 0; z = zones[0]; }
-  if (!z.length) { $("help").textContent = ""; renderHints(); return; }
+  if (!z.length) return;
   n.idx[n.zone] = Math.max(0, Math.min(n.idx[n.zone], z.length - 1));
   const item = z[n.idx[n.zone]];
-  item.el.classList.add("focus");
-  item.el.scrollIntoView({ block: "nearest" });
-  $("help").textContent = item.help || "";
-  renderHints();
-}
-
-function renderHints() {
-  const h = $("hints");
-  h.replaceChildren();
-  const hint = (keys, text) => {
-    const s = el("span");
-    keys.forEach((k) => s.append(el("span", "key", k)));
-    s.append(text);
-    h.append(s);
-  };
-  const n = nav[tab];
-  hint(["↑", "↓"], (chineseUI ? "移动" : "Move"));
-  if (tab === "mods" && n.zone === 1) { hint(["←", "→"], (chineseUI ? "切换" : "Change")); hint(["Esc"], (chineseUI ? "返回" : "Back")); }
-  else if (tab !== "install" && n.zone === 1) { hint(["Enter"], (chineseUI ? "选择" : "Select")); hint(["Esc"], (chineseUI ? "返回" : "Back")); }
-  else hint(["Enter"], (chineseUI ? "选择" : "Select"));
-  hint(["Q", "E"], (chineseUI ? "标签页" : "Tabs"));
-  hint(["P"], (chineseUI ? "启动游戏" : "Play"));
+  item.el.classList.add("kb-focus");
+  if (document.body.classList.contains("using-keyboard")) {
+    item.el.scrollIntoView({ block: "nearest" });
+  }
 }
 
 function move(d) {
@@ -1196,6 +1354,7 @@ function setTab(t) {
 }
 
 function key(k) {
+  document.body.classList.add("using-keyboard");
   if (!$("modal").hidden) {
     if (k === "enter") confirmBox.open && confirmBox.open(true);
     if (k === "back") confirmBox.open && confirmBox.open(false);
@@ -1266,6 +1425,9 @@ document.addEventListener("keydown", async (e) => {
     Enter: "enter", " ": "enter", Escape: "back", Backspace: "back",
     q: "prevtab", Q: "prevtab", e: "nexttab", E: "nexttab", p: "play", P: "play",
   };
+  if ((e.key === "Enter" || e.key === " ") && document.activeElement && document.activeElement.tagName === "BUTTON" && !document.activeElement.classList.contains("kb-focus")) {
+    return;
+  }
   const k = map[e.key];
   if (k) { e.preventDefault(); key(k); }
 });
@@ -1731,30 +1893,12 @@ $("ui-language").onclick = () => {
 };
 applyUILanguage();
 $("win-min").onclick = () => appWindow.minimize();
+$("win-max").onclick = () => appWindow.toggleMaximize();
 $("win-close").onclick = () => appWindow.close();
+$("toast-close").onclick = () => { $("toast").hidden = true; clearTimeout(toast.timer); };
+document.addEventListener("pointerdown", () => document.body.classList.remove("using-keyboard"), true);
 document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
 document.addEventListener("contextmenu", (e) => e.preventDefault());
-
-// ------------------------------------------------------------------ the skyline
-
-(function skyline() {
-  const svg = $("skyline");
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  let x = 0, d = "M0 300";
-  while (x < 1600) {
-    const w = 26 + rnd() * 60;
-    const h = 40 + rnd() * (x > 520 && x < 900 ? 230 : 120);
-    d += ` L${x.toFixed(0)} ${300 - h} L${(x + w).toFixed(0)} ${300 - h}`;
-    if (rnd() > 0.82) d += ` L${(x + w / 2).toFixed(0)} ${300 - h - 30} L${(x + w / 2 + 2).toFixed(0)} ${300 - h}`;
-    x += w;
-  }
-  d += " L1600 300 Z";
-  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  p.setAttribute("d", d);
-  p.setAttribute("fill", "#1a0830");
-  svg.append(p);
-})();
 
 // ------------------------------------------------------------------ start
 

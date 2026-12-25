@@ -48,6 +48,8 @@ function applyUILanguage() {
   button.textContent = chineseUI ? "English" : "简体中文";
   button.title = chineseUI ? "切换管理器语言" : "Switch manager language";
   document.getElementById("win-min").title = chineseUI ? "最小化" : "Minimize";
+  const maxBtn = document.getElementById("win-max");
+  if (maxBtn) maxBtn.title = chineseUI ? "最大化" : "Maximize";
   document.getElementById("win-close").title = chineseUI ? "关闭" : "Close";
 }
 
