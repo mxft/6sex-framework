@@ -95,7 +95,7 @@ impl Channel {
     }
 }
 
-#[link(name = "xaudio2_9")]
+#[link(name = "xaudio2_9.dll", kind = "raw-dylib", modifiers = "+verbatim")]
 unsafe extern "system" {
     fn XAudio2Create(engine: *mut *mut core::ffi::c_void, flags: u32, processor: u32) -> HRESULT;
 }
