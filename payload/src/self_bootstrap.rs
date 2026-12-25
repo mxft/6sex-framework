@@ -1,8 +1,8 @@
 //! Self-bootstrap fallback for native `mods\` loaders (such as VODKA's built-in `mods\` loader)
 //! when `sixsex_mods.dll` is loaded directly without `xinput1_4.dll`.
 //!
-//! - If `xinput1_4.dll` is already loaded and exports `sixsex_loader_active`, `DllMain` does nothing
-//!   and lets `xinput1_4.dll` drive `sixsex_mod_init(base, tls_index)` as usual.
+//! - If a loaded 6sex loader exports `sixsex_loader_active`, `DllMain` does nothing
+//!   and lets the loader drive `sixsex_mod_init(base, tls_index)` as usual.
 //! - Otherwise (e.g., user dropped `sixsex_mods.dll` straight into `<vodka_root>\mods\`), `DllMain`
 //!   patches the host runner's IAT `LoadLibraryExW` slot (zero `LoadLibraryW` in `DllMain`),
 //!   captures `title_base` and `title_tls_index` before `tls::redirect`, arms a one-shot 14-byte
@@ -70,17 +70,12 @@ unsafe fn cstr_eq(mut ptr: *const u8, expected: &[u8]) -> bool {
     unsafe { *ptr == 0 }
 }
 
-fn is_xinput_loader_active() -> bool {
-    const XINPUT_W: &[u16] = &[
-        b'x' as u16, b'i' as u16, b'n' as u16, b'p' as u16, b'u' as u16, b't' as u16,
-        b'1' as u16, b'_' as u16, b'4' as u16, b'.' as u16, b'd' as u16, b'l' as u16,
-        b'l' as u16, 0,
-    ];
-    let h = unsafe { GetModuleHandleW(XINPUT_W.as_ptr()) };
-    if h.is_null() {
-        return false;
-    }
-    unsafe { GetProcAddress(h, b"sixsex_loader_active\0".as_ptr()) }.is_some()
+fn is_loader_active() -> bool {
+    ["xinput1_4.dll", "sixsex_loader.dll", "xinput1_4_orig.dll"].iter().any(|name| {
+        let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+        let h = unsafe { GetModuleHandleW(wide.as_ptr()) };
+        !h.is_null() && unsafe { GetProcAddress(h, c"sixsex_loader_active".as_ptr().cast()) }.is_some()
+    })
 }
 
 fn is_gui_launcher_host() -> bool {
@@ -311,7 +306,7 @@ pub unsafe extern "system" fn DllMain(hinst: HMODULE, reason: u32, _reserved: *m
     if reason == DLL_PROCESS_ATTACH {
         SELF_MODULE.store(hinst as usize, Ordering::Release);
         unsafe { DisableThreadLibraryCalls(hinst) };
-        if !is_xinput_loader_active() && !is_gui_launcher_host() {
+        if !is_loader_active() && !is_gui_launcher_host() {
             let _ = unsafe { patch_host_iat_load_library_ex_w() };
         }
     }

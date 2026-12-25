@@ -7,6 +7,7 @@
 
 pub(crate) mod larp_loader;
 mod self_bootstrap;
+mod vise;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn sixsex_sdk_renderer_v1(cb:Option<intimacy::sixsex_video::Frame>)->i32{
@@ -181,7 +182,7 @@ pub unsafe extern "C" fn sixsex_sdk_register_choice(
     sixsex_mods::switches::register_c_choice(group, key, label, help, values, get, set);
 }
 
-/// 0 = default (use game language for radio), 1 = Simplified Chinese, 2 = English.
+/// 0 = default (English), 1 = Simplified Chinese, 2 = English.
 #[unsafe(no_mangle)]
 pub extern "C" fn sixsex_sdk_ui_language() -> u8 {
     sixsex_mods::lang::mode()
@@ -312,6 +313,7 @@ pub extern "C" fn sixsex_mod_init(base: usize, tls_index: u32) {
             "sixsex_mods.dll v{} initializing (base={base:#x}, tls_index={tls_index})",
             env!("CARGO_PKG_VERSION")
         );
+        vise::wait_for_image(base);
         sixsex_mods::host::set_detour(detour_bridge);
         sixsex_mods::host::set_call_site(call_site_bridge);
         sixsex_mods::host::set_title_tls_index(tls_index);

@@ -84,7 +84,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           switch ('${{ matrix.group }}') {
             runtime {
-              foreach ($crate in 'loader','payload','mods/custom-radio','mods/chainsaw','mods/car-wardrobe','mods/lucia-emotes','mods/salon-plus') {
+              foreach ($crate in 'loader','payload','mods/car-wardrobe','mods/lucia-emotes','mods/salon-plus') {
                 cargo build --locked --release --manifest-path "$crate/Cargo.toml"
               }
             }

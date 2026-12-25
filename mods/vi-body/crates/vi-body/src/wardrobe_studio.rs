@@ -170,7 +170,7 @@ const HK_EXTRA_OPT_LO: u32 = joaat_lower(b"ExtraOptionButtonPressed");
 const HK_EXTRA_OPT_RAW: u32 = joaat_raw(b"ExtraOptionButtonPressed");
 
 // Disjoint custom label/node hash range inside `0xBEBE_9000..=0xBEBE_97FF`
-// (strictly disjoint from VISF Pester's `0xBEBE_6000..=0xBEBE_64FF`, custom-radio's `0xBEBE_7000..`,
+// (strictly disjoint from VISF Pester's `0xBEBE_6000..=0xBEBE_64FF`
 // and lucia_emotes' `0xBEBE_8000..`):
 // - `0xBEBE_9000`: Body Studio tab node
 // - `0xBEBE_9010..=0xBEBE_9018`: Body Studio 9 native drill-in categories

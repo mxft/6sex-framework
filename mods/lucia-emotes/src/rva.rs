@@ -268,7 +268,7 @@ pub const CELLPHONE_APP_HASH: u32 = 0xC44A_10D7;
 pub const SHOP_MENU_APP_HASH: u32 = 0x4CE0_2008;
 pub const GENERIC_DYNAMIC_LIST_APP_HASH: u32 = 0x2848_F83F;
 
-// Scaleform RawImage icons (verified in `custom-radio/src/icons.rs` + binary disassembly of `0x03E4_2300`)
+// Scaleform RawImage icons (verified in binary disassembly of `0x03E4_2300`)
 pub const RVA_TILED_TEX_STREAM_REQ: usize = 0x03E4_2300;
 pub const ENTRY_TILED_TEX_STREAM_REQ: &[u8] = &[
     0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x58,

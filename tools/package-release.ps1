@@ -10,12 +10,12 @@ Copy-Item built/Mandy-Areola-Patcher.exe,built/Pester-UI-Patcher.exe dist/
 $package = @(
     'tools/make-release.py', '--universal', '--hook-kit', 'vicehook.zip',
     '--loader', 'built/xinput1_4.dll', '--payload', 'built/sixsex_mods.dll',
-    '--radio-tools', 'mods/custom-radio/tools', '--intimacy-packs', 'mods/intimacy/packs',
+    '--intimacy-packs', 'mods/intimacy/packs',
     '--body-presets', 'mods/vi-body/starter-presets', '--emote-poses', 'mods/lucia-emotes/poses',
     '--preset-installer', 'built/VI-Body-Preset-Installer.exe', '--patch-notes', 'PATCH-NOTES.md',
     '--version', $Version, '--out', 'dist'
 )
-foreach ($plugin in 'custom_radio','chainsaw','vi_body','car_wardrobe','lucia_emotes','salon_plus') {
+foreach ($plugin in 'vi_body','car_wardrobe','lucia_emotes','salon_plus') {
     $package += @('--plugin', "built/$plugin.dll")
 }
 

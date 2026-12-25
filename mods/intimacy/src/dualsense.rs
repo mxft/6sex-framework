@@ -2,7 +2,7 @@
 //!
 //! - Hooks `ioPad::Update` (`RVA_PAD_UPDATE_SLOT` `0x065F_1CD0`) and `ioPad::ApplyEffects`
 //!   (`RVA_PAD_APPLY_SLOT` `0x065F_1CF0`) via `.rdata` vtable slot chaining (never inline-detouring
-//!   `0x00C1_6250`, keeping entry bytes pristine for sibling plugins like `chainsaw.dll`).
+//!   `0x00C1_6250`, keeping entry bytes pristine for sibling plugins).
 //! - Reads full controller state (buttons at `+0x4A8`, triggers at `+0x48`/`+0x4C`, sticks at
 //!   `+0x498..+0x4A4`) when XInput reports no connected pad (e.g. DualSense/DualShock over HID).
 //! - Synthesizes native `ioEffect` objects using the title's verified `.rdata` vtables (`Off`,

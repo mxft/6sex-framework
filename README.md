@@ -13,6 +13,17 @@ Please include your logs, launcher name and version, 6sex-mods version, and the 
 3. **Include `6sex-mods.log`** and the affected mod’s log, such as `vi-body.log` or `salon-plus.log`. If `6sex-mods.log` is missing, use `6sex-loader.log` or a launcher crash log. For crashes, also include `data\7952987A\crashes.log` if available.
 4. **Attach the files to the issue description.** Remove private information first. Drag in the `.log` or `.txt` files, or a `.zip` containing them. Wait for GitHub’s upload link to appear before submitting.
 
+## Using VISE on Windows
+
+Tested at startup with [VISE Runner 0.9.10](https://github.com/letilav0/VISE/releases/tag/v0.9.10) and LARP v1.4-amd-rc.3. This setup requires LARP's native DLL loading in `bin/mods` and normal mode with mods enabled.
+
+1. Close the game. Install VISE with its installer. If 6sex is already installed, let VISE keep the existing proxy as `bin/xinput1_4_orig.dll`.
+2. Use **6sex Mod Manager 0.3.88** or newer to install **6sex-mods 0.7.88** or newer. Do this again if you previously installed an older version. **Do not unpack the universal ZIP over VISE.** VISE needs to keep `bin/xinput1_4.dll`. LARP loads `bin/mods/sixsex_loader.dll` for 6sex.
+3. For VISE's default menu and hub shortcuts, select **VISE** separately on the keyboard and controller tabs in VISF keybinds. Each preset replaces the bindings for that device. The keyboard preset leaves Insert and F10 free. The controller preset uses LT + D-pad left/right for stages, LB + L3 for camera, RT for movement and RT + L3 for reset.
+4. Launch and check `logs/6sex-mods.log` for `VISE ready` and `bin/vise.log` for plugin status.
+
+When VISE provides its ViceHook bridge, the manager skips the separate community runtime on a fresh install. Use `bin/plugins`, `bin/scripts` and `bin/packages` for VISE content. An existing community ViceHook installation keeps its own `mods` folder.
+
 ## Community ViceHook
 
 This fork ships [ViceHook 0.33.0](https://github.com/0x000NULL/vicehook/releases/tag/v0.33.0) with its Lua and Luau hosts. Keep your preferred trainer, including Kerosene. The bundle leaves trainer selection to you. See [Installing ViceHook mods](#installing-vicehook-mods) for plugin and script locations.
@@ -52,8 +63,6 @@ On DualSense, **LB / RB** correspond to **L1 / R1**, **LT / RT** to **L2 / R2**,
 - **Shift + F8** starts with the alternate outfit preset. Which clothes stay on depends on the actors.
 - **LB + D-pad up** starts a scene in free roam and increases speed during a scene. Speed changes in steps of 0.2× between 0.4× and 2.5×.
 - At the end of a pack, **Next position** continues into the next compatible enabled pack. If only one pack is available, it wraps to the first position.
-
-**Custom Radio** shares **F6**, `[`, `]`, **Page Up / Down** and some **RB** combinations with scene controls. On the TKL preset, **Home / End** also adjust radio volume. If both features respond, rebind the affected scene controls under **Intimacy**.
 
 ### Climax
 
@@ -119,7 +128,7 @@ During Lucia’s pole and VIP lap dances, you can also hold **RB** and use the s
 
 ## Interface language
 
-In **Mod Settings → Language**, choose **简体中文** for Simplified Chinese or **English** to use English throughout. **Default** keeps the interface in English and lets Custom Radio follow the game language. The choice is stored in `6sex-language.txt` beside `mods.ini`. In 6sex Mod Manager, use **简体中文 / English** in the title bar to set the manager language separately. Text with no translation stays in English.
+In **Mod Settings → Language**, choose **简体中文** for Simplified Chinese or **English** to use English throughout. The default language is English. The choice is stored in `6sex-language.txt` beside `mods.ini`. In 6sex Mod Manager, use **简体中文 / English** in the title bar to set the manager language separately. Text with no translation stays in English.
 
 ## VISF club shifts
 
@@ -153,13 +162,11 @@ Turn off **Jason & Lucia Prompts** in **Pause → Mod Settings → Intimacy** to
 | Module | What it does |
 | --- | --- |
 | **Mod Settings** (`src/pause_entries.rs`, `src/native_screen.rs`, `src/switches.rs`) | Adds a native **Mod Settings** entry to the pause menu (ESC), directly below **Settings**. Every installed mod gets its own tab with toggles and choices, controller and keyboard support, instant live changes (no restart), and persistence in `mods.ini`. |
-| **Custom Radio & Free Spotify** (`mods/custom-radio`) | Adds native **Spotify**, **YouTube**, and **Local Music / Web Stream** stations straight into the game's Radio Wheel, a **native Radio app on Jason's smartphone** (full-screen player with album art, progress bar & native `A` / `D-Pad` / `R3` / `B` prompts, chaining cleanly with VISF's Pester & Fappages), **and physical world radio sets** (house/gym radios within 25 m with squared distance fade & native `Y` volume). Features dedicated custom icon tiles (no vanishing stock icons, safe with *The Vault*), native station names, headphones mode on foot (`RB + D-Pad Down` or phone Play/Pause), native help text notifications (track & volume, configurable for on foot and in vehicles), 12 in-game languages matching the game's language setting, live framed Spotify album art, car radio on/off switch detection, controller `RB` chords (`RB + D-Pad Right/Left/Down/R3`), car-radio loudness calibration, and dynamic ducking during phone calls, dialogue, and cutscenes. Works with **Free Spotify** (`open.spotify.com` or Desktop app), YouTube playlists/videos, and local MP3/WAV/FLAC/M4A/OGG folders. Includes the noob-friendly **`Edit-Radio-Stations.cmd`** GUI Station Editor (also launchable with 1 click inside 6sex Mod Manager). |
 | **Undress, Character Swap & Wardrobe** (`mods/undress-wardrobe`) | Adds a dedicated **CLOTHES** tab to the loadout wheel (`WEAPONS \| ITEMS \| CLOTHES`, cycled with `RB` / `Q`, toggle live with `A`/`Cross`/`Enter` or `D-pad Down`; works in both Hold and Hold & Release loadout modes); lets Lucia play as **Lucia**, **Mandy**, or **Vicki** via **Mod Settings → Undress** while keeping each character's own body shape, skin, nipples/areolas, and exact skin-tone-matched genitals intact; and adds a **Mandy and Vicki** mix-and-match tab (33 outfits & individual pieces) to Lucia/Mandy/Vicki's safehouse wardrobe. |
 | **Car Trunk Wardrobe** (`mods/car-wardrobe`) | Stand behind your **Personal Vehicle** or **last-driven vehicle** for a native 3D floating **`Wardrobe`** button prompt (`INPUT_CONTEXT_X` — Keyboard/Mouse, Xbox & DualSense) that **instantly** opens the game's real **Safehouse Wardrobe** right at the back of your car (using background native asset & catalog pre-warming). Works for **Jason**, **Lucia**, **Mandy**, and **Vicki** with full savegame persistence, **VI CBBE Body Studio & Naked Wardrobe**, and the **Mandy and Vicki** tab. Toggleable anytime under **Pause Menu → Mod Settings → Car Trunk Wardrobe**. |
 | **Lucia Emotes** (`mods/lucia-emotes`) | Adds a **100% native 4th `EMOTES` tab** directly inside the loadout radial wheel (**`WEAPONS \| ITEMS \| EMOTES \| CLOTHES`**, cycled with `RB` / `Q`) for **Lucia** and female character swaps (**Mandy**, **Vicki**, etc. — automatically hides on **Jason**). Features **8 custom 128×128 MSAA radial icons**, **71 native `anim.rpf` clips** (**Twerk**, **Seductive Dance**, **Strip & Tease**, **Floor & Lounge**, **Flirt & Model**), **12 included solo `.panim` poses** (plus drop-in `mods\lucia_emotes\poses\` support with optional breast/butt spring physics), **5 native `FaceEngine` moods**, native bottom-right [emote controls](#lucia-emotes-controls), and live toggles under **Pause Menu → Mod Settings → Lucia Emotes**. |
 | **Classic Mode** (`mods/classic-mode`) | Play it the old-school way. Independent switches in **Mod Settings** & **6sex Mod Manager**: **Free combat** (guns work everywhere — no-weapon areas, calm zones, and protected targets no longer stop you), **Steal any car** (steal any vehicle including neighborhood and locked cars using vanilla the Xbox title break-in/minigame mechanics with full police alerts), **Kill essential characters**, **Kill mission allies**, **Free karma** (no negative reputation or relationship changes), and **Reset karma & relationship to positive max** (maxes Jason & Lucia's relationship to 100/100 and resets reputation/temperament stats to positive max immediately and on save load). |
 | **First Person** (`mods/first-person`) | First-person camera on foot and in vehicles as camera view 4 of the game's own camera selector (hold D-pad down + X, or keyboard Z / Down arrow + Space), or press **F4** directly. Stays on while aiming, shooting, and entering/exiting vehicles. |
-| **Chainsaw Weapon (WIP)** (`mods/chainsaw`) | **Work In Progress (WIP)** native playable gas Chainsaw (`prop_am_chainsaw_01a`) added directly to the game's Weapon Wheel (**Melee wedge**, coexisting alongside your Hunting Knife with a custom 256×256 icon and `"Chainsaw"` label). Includes embedded Vice City 2-stroke pull-start, idle, and rev audio, two-handed procedural arm IK, pull-start crank, stationary combo swing, forward thrust (**Hold `R2` / `RT` / `LMB`**), wide horizontal crowd sweep (**Hold `L2 + R2` / `LT + RT` / `RMB + LMB`**), crouch support, full **PlayStation DualSense** support (analog `R2`/`L2`, adaptive triggers, and 48 kHz USB HD haptic feedback), and native in-game gore/dismemberment, blood spray, vehicle sparks, and controller rumble. *(WIP note: minor pinching on one arm is still being refined for a future update.)* |
 | **VI CBBE — Body Studio v1.5.5** (`mods/vi-body`) | Customize Lucia, Mandy, Vicki and Jason in nine categories. Character Swap mixes compatible faces, hair and bodies. Includes face and body presets, OBody, live previews, starter presets and the preset installer. |
 | **VISF — VI Sex Framework (WIP)** (`mods/intimacy`) | **Work In Progress (WIP)** native pair and trio animation framework supporting **BOTH playable protagonists (Jason & Lucia — including Jason ↔ Lucia mutual intimacy & Character-Swapped Mandy & Vicki)**. Includes the **SFM First-Person POV Pack** (`sfm_pov_pack`, 7 positions) with automatic POV and upper-body hiding, plus [shortcuts for switching positions and packs](#in-scene-controls) across the POV pack and 24 third-person packs (**196 positions across 25 bundled `.panim` packs**). Also includes **Lucia Reversed Escort / Stripper Incall App (Fappages)** (manage Lucia's own live incall listing at Standard `$250–$450` or VIP `$400–$750`, accept 9 paying male clients via reversed WhatUp! chat, perform **Private Apartment Pole Shows** OR **Private Floor/Twerk & Strip Shows** in any safehouse without a pole for live **3D `anm_paper` flying cash tips** + full payout, give **Private Apartment Couch/Chair Lap Dances** with `+$250` VIP Happy Ending upsells, and earn real Wallet cash on Full VIP VISF sessions; legacy *Hire Male Escorts* mode stays toggleable in Mod Settings) + **PlayStation DualSense Support, Thrust-Impact Haptics & 4-Level Controller Rumble**. Also includes **Native Jack of Hearts Strip Club Job** (clock-in, solid stage unlock, real brass pole snapping, off-stage tipping patrons, and 2F VIP booth private dances + VISF happy endings), **Jason ↔ Lucia Mutual Intimacy**, **Club & Street Flirting ("Rizz") for Jason (women) & Lucia (men)**, **Pester v2 (50 Unique Women, 0% Rejections + 50 AI Portraits)**, **Lucia Street Escort & Street Twerk** (works on **any outdoor street** — press **`T`** on KB or **`LB + D-Pad Down`** on controller on foot as Lucia/Mandy/Vicki), **Playable Lucia Support** (6 story male contacts, **Siren** for booking female dancers and inviting women on dates, **Fappages & Pester Men's Editions**, skin-tone-matched male NPC genitals with 6-bone erection posing, male-to-female cunnilingus/facesitting/69 tracking, 42-slot full strip, and automatic Character-Swapped Mandy/Vicki anatomy), **Customizable KB+M & Controller Keybinds**, **Real Crib Furniture** across **15 safehouses**, **Public & Alley Walls**, **Parked Car Sex & Open Pickup Truck Beds**, **Jason's Fappages** (10 female escorts), **Mandy** (*Pipework* sink branch + Contacts & WhatUp! Bootycall), and **196 positions across 25 bundled `.panim` packs**. **⚠️ Compatibility Warning:** Having other mods enabled alongside VISF may potentially cause bugs or conflicts — disable other mods while using VISF if you hit any issues. **1-Click Texture Patchers:** Click **Apply Pester & Fappages UI Patch** inside 6sex Mod Manager (or run `Pester-UI-Patcher.exe`) for Pester's 50 AI portraits + custom phone icons, and **Apply Mandy Areola Patch** (or `Mandy-Areola-Patcher.exe`) for Mandy's matching chest areolas. |
 
@@ -191,9 +198,9 @@ Up to 31 contacts and their portraits stay in the local `strangers` folder besid
 
 **LarpCity (LARP) is the only supported launcher.** You can still select an existing VODKA folder with **Browse** and install or restore mods manually at your own risk. Automatic mod updates are disabled for that folder. Switching back to LARP restores your update preference.
 
-All 6sex-mods and VISF are loaded via a **universal, version-independent DLL loader** (`xinput1_4.dll` + `sixsex_mods.dll`):
+The universal loader starts `sixsex_mods.dll` once. With [VISE](#using-vise-on-windows), LARP starts the loader from `bin/mods/sixsex_loader.dll` and VISE retains its XInput proxy.
 
-- **LarpCity (LARP)** (`v1.2.2+` through `v1.4+`, both **NVIDIA** and **AMD** builds): Installs into `bin\xinput1_4.dll`, `bin\sixsex_mods.dll`, `bin\mods\custom_radio.dll`, `bin\mods\chainsaw.dll`, `bin\mods\vi_body.dll`, `bin\mods\car_wardrobe.dll`, `bin\mods\lucia_emotes.dll`, `mods\lucia_emotes\poses\*`, and `mods\intimacy\packs\*` without ever replacing `bin\larp.exe` — stays intact across upstream **[larpcity/larp](https://github.com/larpcity/larp/releases)** updates.
+- **LarpCity (LARP)** (`v1.2.2+` through `v1.4+`, both **NVIDIA** and **AMD** builds): Installs `bin\xinput1_4.dll` (unless VISE owns it), `bin\mods\sixsex_loader.dll`, `bin\sixsex_mods.dll`, `bin\mods\salon_plus.dll`, `bin\mods\vi_body.dll`, `bin\mods\car_wardrobe.dll`, `bin\mods\lucia_emotes.dll`, `mods\lucia_emotes\poses\*`, and `mods\intimacy\packs\*` without ever replacing `bin\larp.exe` — stays intact across upstream **[larpcity/larp](https://github.com/larpcity/larp/releases)** updates.
 - **Supports extra drop-in DLL plugins** in `mods\*.dll` exporting `extern "C" fn sixsex_mod_init(base: usize, tls_index: u32)`.
 
 ---
@@ -204,11 +211,11 @@ All 6sex-mods and VISF are loaded via a **universal, version-independent DLL loa
 2. Run it. *(If Windows SmartScreen warns because the exe is unsigned, click **More info → Run anyway**.)*
 3. On the **Install** tab, choose a detected LARP folder or use **Browse** to select the folder containing `bin\larp.exe`. If you need the launcher, choose **Get LARP**.
    - On **LARP**, when a newer upstream release is out on **[larpcity/larp](https://github.com/larpcity/larp/releases)**, Step 1 shows an **Update to vX.Y.Z** button that updates LARP in place while keeping your mods, `mods.ini`, `options.ini`, `launch.ps1`, saves (`data\`), and shader cache (`cache\`) intact.
-4. Step 2: Click **Install**. The manager downloads the universal mod package (`6sex-mods-universal-*.zip`), verifies its SHA-256 checksum, and installs `xinput1_4.dll`, `sixsex_mods.dll`, `custom_radio.dll`, `chainsaw.dll`, `vi_body.dll`, `car_wardrobe.dll`, `lucia_emotes.dll` (+ starter solo `.panim` poses), and VISF `.panim` animation packs in your LARP folder along with community ViceHook.
+4. Click **Install** in Step 2. The manager downloads the universal mod package, verifies its SHA-256 checksum and installs the loader, plugins and animation packs. It uses the VISE ViceHook bridge when present on a fresh install.
 5. **Mods** tab: Toggle the mods you want and click **Play**. You can also toggle them live in-game under **Pause Menu → Mod Settings**.
 
 - **Automatic updates**: On launch, 6sex Mod Manager checks the release repository shown under **Settings → Updates** for newer mod packs (toggleable under **Settings → Updates → Auto-update mods**) and notifies you if a newer `6sex-Mod-Manager.exe` is out (1-click self-update).
-- **Undo anytime**: Click **Restore** on Step 4 to cleanly remove installed mod DLLs (`xinput1_4.dll`, `sixsex_mods.dll`, `mods\custom_radio.dll`, `mods\chainsaw.dll`, `mods\vi_body.dll`, `mods\car_wardrobe.dll`, `mods\lucia_emotes.dll`). Your `mods.ini`, `custom-radios\`, `mods\lucia_emotes\poses\`, and launcher exe stay untouched.
+- Click **Restore** in Step 4 to remove the 6sex loader and mod DLLs. The manager keeps the VISE proxy, your settings and your custom poses.
 - **Controls**: Mouse, keyboard (`↑`/`↓`/`←`/`→`, `Enter`, `Esc`, `Q`/`E` for tabs, `P` to play), or controller (D-pad / stick, `A`/`B`, `LB`/`RB`, `Start`).
 - **Requirements**: Windows 10 or 11 (WebView2 runtime, pre-installed on Windows 11). Needs no administrator rights and modifies nothing outside your launcher folder.
 
@@ -230,111 +237,6 @@ Close the game. In **Mods → ViceHook**, choose **Open launcher folder**. On a 
 Only install trusted plugins. For Kerosene, copy `Kerosene.asi` and its entire `Kerosene` folder side by side into `mods\`. Keep the existing `xinput1_4.dll`. Check `mods\ViceHook.log` for the plugin load result.
 
 **Shared installations.** The manager upgrades recognized older official DLLs and respects disabled files. An existing unrecognized build or a copy in `bin\mods` is marked **External** and keeps its own plugins. Use that copy’s folder for scripts and plugins. **Restore** leaves the shared runtime and scripts in place for other mods.
-
-## Custom Radio & Free Spotify Setup
-
-The radio wheel expands when you have more than 30 stations in total. Use **LT / RT** to skip tracks on the active custom station. Custom Radio remembers your last station in `custom-radios\cache\last_station.txt`. To reset it, close the game and delete that file.
-
-### New Game crash with the original radio wheel patch
-
-If you installed the original wheel patch and New Game stops at `0x03BDDB83`, check `logs\custom-radio.log` for `custom icons via RequestTiledTex`. That patch can keep icon requests alive when the game unloads the store (#85). The corrected build logs `streaming=on-demand` when it registers the icon store.
-
-Close the game and restore the bundled `custom_radio.dll` from your 6sex-mods release to `bin\mods\` on LARP. Move any override at `mods\custom_radio.dll` outside the plugin folders first. Keep your `custom-radios\` folder and `mods.ini`.
-
-### Easiest Way: Use the GUI Station Editor (`Edit-Radio-Stations.cmd`)
-
-You do **not** need to edit any text files to create stations or change radio options:
-
-1. In **6sex Mod Manager → Mods → Custom Radio & Free Spotify**, click **Edit Radio Stations** — **or** open your LARP folder and double-click **`custom-radios\Edit-Radio-Stations.cmd`**.
-2. Use the buttons in the window to manage your stations:
-   - **+ Add YouTube Playlist**: Paste any YouTube playlist or video link (the station name auto-fills from YouTube). If `yt-dlp` / `ffmpeg` aren't installed yet, click **Install YouTube Tools** at the bottom once.
-   - **+ Add Local Music Folder**: Pick any existing folder of `MP3 / WAV / FLAC / M4A / AAC / OGG / WMA` songs on your PC, or create a new folder inside `custom-radios\`.
-   - **+ Add Internet Radio**: Paste any direct Icecast / Shoutcast `.mp3` or `.aac` stream URL.
-   - **Free Spotify (Web Player or Desktop)**: Included out of the box — open [open.spotify.com](https://open.spotify.com) in Chrome/Edge/Brave/Firefox (or the free Spotify Desktop app), press Play on a song once so Windows sees Spotify, and select the green **Spotify** icon on the in-game Radio Wheel.
-   - **Settings tab**: Adjust default volume, Shuffle, Radio Clock, Pause in Menu, Cutscene/Phone Ducking, Headphones (Play on Foot), and the track / volume notifications on foot and in vehicles.
-3. Click **Save All Changes**. If the game is already running, apply changes live via **Pause Menu → Mod Settings → Custom Radio → Reload Stations**.
-
-Custom Radio remembers the last volume you chose in game across restarts. Changing the default volume in the editor or `stations.ini` overrides that choice on the next reload or launch. To reset the saved volume, close the game and delete `custom-radios\radio-volume.txt`.
-
-### Manual Way (Without Using the `.CMD`)
-
-Everything the `.CMD` editor does is stored in plain text in **`<launcher folder>\custom-radios\stations.ini`**, which you can open and edit in Notepad at any time:
-
-```ini
-[settings]
-volume = 70
-play_on_foot = 0
-duck_in_cutscenes = 1
-pause_in_menu = 1
-notify_track_foot = 1
-notify_track_vehicle = 1
-notify_volume_foot = 1
-notify_volume_vehicle = 1
-shuffle = 1
-radio_clock = 1
-ytdlp_path =
-ffmpeg_path =
-
-[station.spotify]
-name = Spotify
-type = spotify
-
-[station.my_youtube]
-name = Late Night Drive
-type = youtube
-url = https://www.youtube.com/playlist?list=YOUR_PLAYLIST_ID
-shuffle = 1
-
-[station.my_folder]
-name = My MP3s
-type = folder
-path = C:\Users\YourName\Music\ViceCity
-shuffle = 1
-
-[station.lofi]
-name = Vice Lo-Fi FM
-type = stream
-url = https://streams.ilovemusic.de/iloveradio17.mp3
-icon = https://example.com/lofi-logo.png
-```
-
-- **Custom station icons**: Add `icon = <image URL or file path>` to any station to replace its Radio Wheel and phone icon. Supported formats are PNG, JPG, WEBP, GIF, BMP and ICO. Images are decoded by the mod itself, so this works on Windows and under Proton/Wine.
-  - **URL**: e.g. `https://example.com/logo.png`. Downloaded icons are cached in `custom-radios\cache\icons\` and still show when you're offline.
-  - **Relative path**: resolved inside `custom-radios\`, e.g. `icons\my-station.png`.
-  - **Absolute path**: either a Windows path such as `C:\Pictures\logo.png` or, under Proton, a Linux path such as `/home/me/Pictures/logo.png` or `~/Pictures/logo.png`.
-  - **Music folders**: an `icon.png` / `icon.jpg` placed inside the folder is picked up automatically.
-  - Non-square images are fitted without cropping. Changes apply with **Reload Stations**.
-
-- **Auto-detected local folders**: You can also simply create any subfolder inside `<launcher folder>\custom-radios\` (for example `custom-radios\My Custom Station\`) and drop `.mp3`, `.wav`, `.flac`, `.m4a`, `.aac`, or `.ogg` files into it — every folder with audio files automatically becomes its own Radio Station even without adding it to `stations.ini`.
-- **Audio decoding (Windows & Proton/Wine)**: Local MP3 / FLAC / WAV / M4A / AAC / ALAC / OGG Vorbis files and MP3 / AAC / OGG web streams are decoded by a built-in decoder, with no Windows codecs or `ffmpeg` needed. This works the same under Proton/Wine, where Windows Media Foundation decoding usually fails. Opus and WMA files, plus YouTube stations, still need `ffmpeg.exe` (put it in `custom-radios\tools\` or set `ffmpeg_path`).
-- **Resume Local Stations** in Mod Settings → Custom Radio is off by default. Enable it to resume each folder on the next tune, even after restarting. It takes precedence over Radio Clock for folders. A background writer saves on track start, playback pause, menu entry and station changes, with a backup every 30 seconds of playback. An abrupt exit can lose progress since the last completed write. Delete `custom-radios/radio-resume-*.txt` with the game closed to reset bookmarks.
-
-### In-Game Radio Controls
-
-**Audio Output** in Mod Settings → Custom Radio routes local tracks and streams to the system default or a specific Windows playback device. The choice is saved in `custom-radios/radio-output.txt`. If a selected device disconnects, reconnect it or choose another output. Spotify and game audio keep their own routing.
-
-- **Smartphone Radio App** (open **Radio** on Jason's phone):
-  - **A** — Play / Pause (on foot: puts Headphones on / off)
-  - **D-Pad Left / Right** — Previous / Next Track
-  - **D-Pad Up / Down** — Previous / Next Custom Station
-  - **R3** (Click Right Stick) — Cycle Volume (`20% / 40% / 70% / 100%`)
-  - **B** — Back to Phone Home Screen
-- **Radio wheel** (open the wheel or hold **D-pad left** with a custom station selected):
-  - **LT / RT** — Previous / Next Track
-  - **R3** or **D-pad up** — Cycle volume in a vehicle or in Headphones mode
-  - **X** or **D-pad down** — Play / pause
-- **With the wheel closed**
-  - **RB + D-pad right / left** — Next / previous track on a custom station
-  - **RB + D-pad down** — Play / pause in a vehicle, or toggle headphones on foot
-  - **RB + R3** — Cycle volume in a vehicle or in Headphones mode. Use **Y** for a nearby radio set.
-- **Keyboard** (while the game has focus and is unpaused)
-  - **Page Up / Page Down** or **Media Next / Previous** — Next / previous track
-  - **Home / End** — Raise / lower volume by 10 percentage points
-  - **F6** or **Media Play/Pause** — Play / pause
-  - `[` / `]` — Previous / next custom station
-- **Pause Menu → Mod Settings → Custom Radio**: Switch stations, adjust volume, toggle Headphones (Play on Foot), or click **Reload Stations** without restarting the game.
-- **Local Playback Mode** lets you choose Sequential, Shuffle or Repeat one for folder stations. The current song keeps playing when you switch modes. Use existing settings follows the original shuffle options. The override is saved in `custom-radios/radio-playback.txt`.
-- **Spotify Album Art**: while the **Spotify** station is tuned, its Radio Wheel slot displays the playing track's album cover in a rounded frame with a miniature green Spotify badge in the corner; when any other station is tuned (or no cover is available), it shows the full green Spotify logo.
 
 ---
 
@@ -409,14 +311,13 @@ cargo build --release --manifest-path loader/Cargo.toml
 # 2. Standalone mod payload DLL -> payload/target/release/sixsex_mods.dll
 cargo build --release --manifest-path payload/Cargo.toml
 
-# 3. Custom Radio & Free Spotify plugin -> mods/custom-radio/target/release/custom_radio.dll
-cargo build --release --manifest-path mods/custom-radio/Cargo.toml
+# 3. Bundled plugins
+foreach ($plugin in 'car-wardrobe','lucia-emotes','salon-plus') {
+    cargo build --locked --release --manifest-path "mods/$plugin/Cargo.toml"
+}
 
-# 4. Chainsaw Weapon (WIP) plugin -> mods/chainsaw/target/release/chainsaw.dll
-cargo build --release --manifest-path mods/chainsaw/Cargo.toml
-
-# 5. Car Trunk Wardrobe plugin -> mods/car-wardrobe/target/release/car_wardrobe.dll
-cargo build --release --manifest-path mods/car-wardrobe/Cargo.toml
+# 4. Body Studio and preset installer
+cargo build --locked --release --manifest-path mods/vi-body/Cargo.toml -p vi-body -p preset-installer
 
 # 5. Standalone Mandy Skin/Areola Texture Patcher -> tools/mandy-areola-patcher/target/release/Mandy-Areola-Patcher.exe
 cargo build --release --manifest-path tools/mandy-areola-patcher/Cargo.toml
@@ -441,7 +342,7 @@ gh release download v0.33.0 --repo 0x000NULL/vicehook -p ViceHook-0.33.0-windows
 gh release download v0.7.87 --repo mxft/6sex-framework -p gesture-audio-v1.zip
 $env:SIXSEX_GESTURE_AUDIO = Join-Path $PWD 'mods/intimacy/gesture-audio'
 Expand-Archive gesture-audio-v1.zip -DestinationPath $env:SIXSEX_GESTURE_AUDIO
-./tools/package-release.ps1 -Version 0.7.87 -ManagerVersion 0.3.87
+./tools/package-release.ps1 -Version 0.7.88 -ManagerVersion 0.3.88
 ```
 
 The packaging script verifies ViceHook, embeds the package catalog in the manager and writes release files to `dist/`.
@@ -454,9 +355,6 @@ Mod Settings saves its choices to `mods.ini` in your launcher root folder (the f
 
 ```ini
 ; Mod Settings (pause menu > Mod Settings). 1 = on, 0 = off. Written by the game.
-
-; Custom Radio & Free Spotify
-custom_radio.on = 1
 
 ; Undress, Character Swap & Wardrobe
 undress.on = 1
@@ -471,13 +369,6 @@ classic_mode.free_karma = 1
 
 ; First Person
 first_person.enabled = 1
-
-; Chainsaw Weapon (WIP)
-chainsaw.on = 1
-chainsaw.auto_grant = 1
-chainsaw.vfx = 1
-chainsaw.rumble = 1
-chainsaw.ds_triggers = 1
 ```
 
 ### Environment Variables

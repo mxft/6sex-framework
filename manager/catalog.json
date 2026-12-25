@@ -1,5 +1,5 @@
 {
-  "version": "0.7.87",
+  "version": "0.7.88",
   "base": "LARP (Universal)",
   "package": null,
   "previous": [],
@@ -21,23 +21,6 @@
       "always_on": true,
       "description": "Community script runtime for ASI plugins and Lua and Luau scripts. Install trusted mods only. Restart the game after changing files.",
       "switches": []
-    },
-    {
-      "id": "custom-radio",
-      "name": "Custom Radio & Free Spotify",
-      "version": "0.2.6+issue85",
-      "tag": "AUDIO",
-      "always_on": false,
-      "description": "Adds native Spotify, YouTube, and Local Music stations straight into the game's Radio Wheel, a native Radio app on Jason's smartphone (full-screen player with album art, progress bar & native A/D-Pad/R3/B prompts, compatible with VISF Pester & Fappages), AND physical world radio sets (house/gym radios within 25 m with distance fade & native Y volume). Features dedicated custom icon tiles, native station names, headphones mode on foot (toggleable via phone app or RB + D-Pad Down), native help text notifications for track changes & volume (toggleable for on foot and in vehicles), 12 in-game languages matching the game's language setting, live framed Spotify album art, car radio switch detection, stock-matched car volume, and automatic ducking during phone calls and cutscenes. Radio Wheel: LT/RT Skip, R3 Volume, X Pause — or anytime with RB + D-Pad Right/Left/Down/R3.",
-      "switches": [
-        {
-          "key": "custom_radio.on",
-          "label": "Custom Radio & Free Spotify",
-          "help": "Adds your Spotify, YouTube, and local music stations to the in-game Radio Wheel. Click Edit Radio Stations below to manage your playlists.",
-          "needs": null,
-          "default_on": true
-        }
-      ]
     },
     {
       "id": "undress-wardrobe",
@@ -177,51 +160,6 @@
           "label": "First person view",
           "help": "Adds first person as camera view 4, on foot and in vehicles: hold D-pad down + X to change camera, or F4.",
           "needs": null
-        }
-      ]
-    },
-    {
-      "id": "chainsaw",
-      "name": "Chainsaw Weapon (WIP)",
-      "version": "0.1.6",
-      "tag": "SCRIPTS",
-      "always_on": false,
-      "description": "WORK IN PROGRESS (WIP) — Adds a native playable gas Chainsaw weapon to the game's Weapon Wheel (Melee wedge, coexisting alongside your Hunting Knife with a custom 256×256 icon and \"Chainsaw\" label). Features authentic Vice City 2-stroke pull-start, idle, and rev audio, two-handed procedural arm IK with pull-start crank, stationary swing combo, forward thrust (hold R2 / RT / LMB), wide horizontal crowd sweep (hold L2+R2 / LT+RT / RMB+LMB), crouch stance support, full PlayStation DualSense support (analog R2/L2, adaptive triggers, and 48 kHz USB HD haptic feedback), and native in-game gore/dismemberment, arterial blood spray, vehicle sparks, and controller rumble. Configure slot, wedge, audio volume, DualSense HD Haptics, Adaptive Triggers, or Equip Now anytime under Pause Menu > Mod Settings > Chainsaw. WIP note: minor pinching on one arm is still being refined for a follow-up update.",
-      "switches": [
-        {
-          "key": "chainsaw.on",
-          "label": "Chainsaw Weapon",
-          "help": "Enables the playable gas Chainsaw on the native Weapon Wheel (hold R2 / RT / LMB to rev & saw; L2+R2 / LT+RT / RMB+LMB for wide horizontal sweep).",
-          "needs": null,
-          "default_on": true
-        },
-        {
-          "key": "chainsaw.auto_grant",
-          "label": "Auto-Grant to Weapon Wheel",
-          "help": "Automatically adds the Chainsaw to your Weapon Wheel Melee wedge when loading into freeroam.",
-          "needs": "chainsaw.on",
-          "default_on": true
-        },
-        {
-          "key": "chainsaw.vfx",
-          "label": "Blood & Spark VFX",
-          "help": "Triggers native in-game blood spray, wound decals, vehicle metal sparks, and 2-stroke exhaust smoke.",
-          "needs": "chainsaw.on",
-          "default_on": true
-        },
-        {
-          "key": "chainsaw.rumble",
-          "label": "Controller Rumble",
-          "help": "Triggers native controller vibration when revving and sawing through targets.",
-          "needs": "chainsaw.on",
-          "default_on": true
-        },
-        {
-          "key": "chainsaw.ds_triggers",
-          "label": "DualSense Adaptive Triggers",
-          "help": "Drives L2/R2 adaptive trigger resistance and throttle/cutting vibration on PlayStation DualSense controllers.",
-          "needs": "chainsaw.on",
-          "default_on": true
         }
       ]
     },

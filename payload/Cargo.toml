@@ -1,6 +1,6 @@
 [package]
 name = "sixsex-mods-dll"
-version = "0.7.87"
+version = "0.7.88"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Universal standalone DLL bundle of released 6sex-mods (Mod Settings, Undress/Character Swap/Wardrobe, Classic Mode, First Person, VISF WIP)"

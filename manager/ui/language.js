@@ -26,7 +26,7 @@ const staticUI = new Map(Object.entries({
   ".": "。",
   "Go to mods": "前往模组",
   "Remove mod support": "移除模组支持",
-  "Removes installed mod DLLs (or restores backed-up launcher files). Your mod choices in mods.ini and custom-radios stay untouched.": "移除已安装的模组 DLL（或还原备份的启动器文件）。你在 mods.ini 中的模组选择和 custom-radios 保持不受影响。",
+  "Removes installed mod DLLs (or restores backed-up launcher files). Your mod choices in mods.ini stay untouched.": "移除已安装的模组 DLL（或还原备份的启动器文件）。你在 mods.ini 中的模组选择保持不受影响。",
   "Restore": "还原",
   "Play": "启动游戏",
   "Cancel": "取消",
@@ -58,11 +58,6 @@ const modText = {
     "tag": "菜单",
     "description": "在暂停菜单（ESC）中新增一个「模组设置」入口，就在「设置」下方。下面每个模组都会在那里拥有自己的标签页，因此你可以在游玩过程中随时开关模组，无需重启。你在这里或游戏内所做的任何选择都会保存到 mods.ini。"
   },
-  "custom-radio": {
-    "name": "自定义电台 & 免费 Spotify",
-    "tag": "音频",
-    "description": "把原生的 Spotify、YouTube 和本地音乐电台直接加入游戏的电台轮盘；在 Jason 的智能手机上新增原生「电台」应用（全屏播放器，带专辑封面、进度条，以及原生的 A / 十字键 / R3 / B 提示，兼容 VISF 的 Pester 与 Fappages）；还会在世界中生成实体收音机（25 米内的房屋 / 健身房收音机，支持距离衰减与原生 Y 键音量）。特色功能：专用自定义图标方块、原厂风格电台名、步行时的耳机模式（可用手机应用或 RB + 十字键下切换）、曲目切换与音量的原生帮助文本通知（步行与车内可分别开关）、跟随游戏语言设置的 12 种游戏内语言、带边框的实时 Spotify 专辑封面、车载收音机开关检测、与原版匹配的车内音量，以及通话和过场动画期间自动压低音量。电台轮盘：LT/RT 切歌、R3 音量、X 暂停 —— 也可随时用 RB + 十字键 右/左/下/R3。"
-  },
   "undress-wardrobe": {
     "name": "脱衣、角色替换 & 衣柜",
     "tag": "衣柜",
@@ -88,11 +83,6 @@ const modText = {
     "tag": "镜头",
     "description": "第一人称镜头，步行与车内均可用，作为游戏自带镜头选择器的第 4 个视角。按住 十字键下 + X（键盘：按住 Z 或下方向键 + 空格）切换镜头，或按 F4。在瞄准、射击以及上下车时都会保持第一人称。"
   },
-  "chainsaw": {
-    "name": "电锯武器（开发中）",
-    "tag": "开发中",
-    "description": "开发中（WIP）—— 在游戏的武器轮盘中新增一把原生可玩的汽油电锯（近战扇区，与你的猎刀共存，带自定义 256×256 图标和「电锯」标签）。特性包括：真实的 Vice City 二冲程拉绳启动、怠速与轰油门音效；带拉绳启动曲柄的双手程序化手臂 IK；原地挥砍连招；向前突刺（按住 R2 / RT / 鼠标左键）；大范围水平横扫（按住 L2+R2 / LT+RT / 鼠标右键+左键）；下蹲姿态支持；完整的 PlayStation DualSense 支持（模拟 R2/L2、自适应扳机，以及 48 kHz USB 高清触觉反馈）；还有游戏内原生的血腥 / 断肢、动脉喷血、车辆火花和手柄震动。可随时在 暂停菜单 > 模组设置 > 电锯 中配置栏位、扇区、音量、DualSense 高清触觉、自适应扳机或「立即装备」。WIP 说明：一只手臂的轻微穿模仍在后续更新中打磨。"
-  },
   "salon-plus": {
     "name": "沙龙增强 —— 保留发型与妆容 + 每个沙龙提供全部造型",
     "tag": "衣柜",
@@ -110,10 +100,6 @@ const modText = {
   }
 };
 const switchText = {
-  "custom_radio.on": {
-    "label": "自定义电台 & 免费 Spotify",
-    "help": "把你的 Spotify、YouTube 和本地音乐电台加入游戏内电台轮盘。点击下方的「编辑电台」来管理你的播放列表。"
-  },
   "undress.on": {
     "label": "脱衣轮盘（服装标签页）",
     "help": "为装备轮盘新增「服装」标签页（LB / Tab，用 RB / Q 循环；长按与松开两种装备轮盘模式均可用），可用 A / Cross / Enter 实时脱下或穿回单件衣物。"
@@ -169,26 +155,6 @@ const switchText = {
   "first_person.enabled": {
     "label": "第一人称视角",
     "help": "把第一人称作为第 4 个镜头视角加入，步行与车内均可：按住 十字键下 + X 切换镜头，或按 F4。"
-  },
-  "chainsaw.on": {
-    "label": "电锯武器",
-    "help": "在原生武器轮盘中启用可玩的汽油电锯（按住 R2 / RT / 鼠标左键轰油门并切割；L2+R2 / LT+RT / 鼠标右键+左键 大范围水平横扫）。"
-  },
-  "chainsaw.auto_grant": {
-    "label": "自动加入武器轮盘",
-    "help": "进入自由探索时自动把电锯加入武器轮盘的近战扇区。"
-  },
-  "chainsaw.vfx": {
-    "label": "血液与火花特效",
-    "help": "触发游戏内原生的喷血、伤口贴花、车辆金属火花和二冲程排烟。"
-  },
-  "chainsaw.rumble": {
-    "label": "手柄震动",
-    "help": "轰油门和锯开目标时触发原生手柄震动。"
-  },
-  "chainsaw.ds_triggers": {
-    "label": "DualSense 自适应扳机",
-    "help": "在 PlayStation DualSense 手柄上驱动 L2/R2 自适应扳机阻力以及油门 / 切割震动。"
   },
   "salon_plus.retain": {
     "label": "保留沙龙发型与妆容",
@@ -335,6 +301,8 @@ const messages = new Map(Object.entries({
   "That start file is not in your launcher folder.": "该启动文件不在你的启动器文件夹中。",
   "Unknown switch.": "未知的开关项。",
   "Checking for the newest version": "正在检查最新版本",
+  "VISE needs a 6sex package with the native LARP loader. Select v0.7.88 or newer.": "使用 VISE 时需要自带 LARP 原生加载器的 6sex 安装包。请选择 v0.7.88 或更新版本。",
+  "The online release is older than this manager's bundled catalog. Use the matching ZIP for a manual install.": "在线版本早于管理器内置的版本。请使用对应版本的 ZIP 文件手动安装。",
   "This release has no download for your launcher yet.": "该发布版本目前还没有适用于你的启动器的下载。",
   "The release is missing its mod package download.": "该发布版本缺少模组包下载文件。",
   "Downloading": "正在下载",
@@ -356,11 +324,8 @@ const messages = new Map(Object.entries({
 }));
 const messageTemplates = [
   ["Launcher found (", "): universal mod support adds xinput1_4.dll + sixsex_mods.dll without replacing your launcher exe.", "已找到启动器（", "）：通用模组支持会添加 xinput1_4.dll + sixsex_mods.dll，不会替换你的启动器 exe。"],
-  ["Could not launch PowerShell for the Radio Station Editor: ", "", "无法为电台编辑器启动 PowerShell：", ""],
   ["Restored, but the backup folder could not be removed: ", "", "已还原，但无法删除备份文件夹：", ""],
   ["Could not launch VI-Body-Preset-Installer.exe: ", "", "无法启动 VI-Body-Preset-Installer.exe：", ""],
-  ["Could not open the Radio Station Editor: ", "", "无法打开电台编辑器：", ""],
-  ["Could not create custom-radios folder: ", "", "无法创建 custom-radios 文件夹：", ""],
   ["Unexpected response from LARP GitHub: ", "", "LARP GitHub 返回了意料之外的响应：", ""],
   ["Could not locate current manager exe: ", "", "无法定位当前管理器 exe：", ""],
   ["Could not write intimacy-keys.ini: ", "", "无法写入 intimacy-keys.ini：", ""],

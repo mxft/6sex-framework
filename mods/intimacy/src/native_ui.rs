@@ -15,7 +15,7 @@ use crate::rva::{ActiveProtagonist, is_valid_ptr, rd};
 
 pub static ORIG_UI_EVENT_DISPATCH: AtomicUsize = AtomicUsize::new(0);
 
-// Disjoint custom label hashes (`native_screen` 0xBEBE_0xxx, `undress` 1xxx, `radio` 2xxx, `wardrobe` 3xxx-4xxx).
+// Disjoint custom label hashes (`native_screen` 0xBEBE_0xxx, `undress` 1xxx, `wardrobe` 3xxx-4xxx).
 pub const TXT_KITCHEN_TITLE: u32 = 0xBEBE_5000;
 pub const TXT_KITCHEN_BODY: u32 = 0xBEBE_5001;
 pub const TXT_CHOICE_BIKINI: u32 = 0xBEBE_5002;

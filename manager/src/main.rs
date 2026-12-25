@@ -5,7 +5,7 @@
 //! - Still supports legacy per-version launcher packages (`catalog.builds` / `catalog.package`)
 //!   with version-safe backups (`6sex-backup\backup.json`).
 //! - Built-in 1-click **Update LARP** from `https://github.com/larpcity/larp/releases` that
-//!   updates LARP while preserving `mods.ini`, `custom-radios\`, `data\` (saves), `cache\`,
+//!   updates LARP while preserving `mods.ini`, `data\` (saves), `cache\`,
 //!   `options.ini`, `controls.ini`, `game-dir.txt`, and all installed mod DLLs.
 //! - Switches mods on and off in `mods.ini` and starts the game.
 
@@ -34,11 +34,9 @@ const CATALOG_ASSET: &str = "catalog.json";
 const BACKUP_DIR: &str = "6sex-backup";
 const BACKUP_LIST: &str = "backup.json";
 const LOADER_DLL: &str = "xinput1_4.dll";
+const NATIVE_LOADER: &str = "mods/sixsex_loader.dll";
 const PAYLOAD_DLL: &str = "sixsex_mods.dll";
 const BUILT_IN_CATALOG: &str = include_str!("../catalog.json");
-const EMBED_RADIO_EDITOR_CMD: &[u8] = include_bytes!("../../mods/custom-radio/tools/Edit-Radio-Stations.cmd");
-const EMBED_RADIO_GUIDE_TXT: &[u8] = include_bytes!("../../mods/custom-radio/tools/HOW-TO-ADD-MUSIC.txt");
-const EMBED_RADIO_EDITOR_PS1: &[u8] = include_bytes!("../../mods/custom-radio/tools/radio-editor.ps1");
 const INI_HEADER: &str = "; Mod Settings (pause menu > Mod Settings). 1 = on, 0 = off. Written by the game.\n";
 
 // ---------------------------------------------------------------------------------------------
@@ -267,8 +265,11 @@ impl Layout {
     fn intimacy_keys_ini(&self) -> PathBuf {
         self.home.join("intimacy-keys.ini")
     }
+    fn vise_proxy(&self) -> bool {
+        is_larp_layout(self) && file_contains(&self.dir.join(LOADER_DLL), b"vise_xinput_")
+    }
     fn loader_dll(&self) -> PathBuf {
-        self.dir.join(LOADER_DLL)
+        self.dir.join(if self.vise_proxy() { NATIVE_LOADER } else { LOADER_DLL })
     }
     fn payload_dll(&self) -> PathBuf {
         self.dir.join(PAYLOAD_DLL)
@@ -757,6 +758,7 @@ struct DetectedLauncher {
 
 #[derive(Serialize)]
 struct Status {
+    vise: bool,
     vicehook: Option<vicehook::State>,
     release_repo: &'static str,
     root: Option<String>,
@@ -847,9 +849,26 @@ fn visf_pad_defaults(swapped: bool) -> BTreeMap<String, String> {
     .collect()
 }
 
+fn visf_vise_pad() -> BTreeMap<String, String> {
+    let mut pad = visf_pad_defaults(false);
+    for (action, bind) in [
+        ("pad_next_stage", "LT+DpadRight"),
+        ("pad_prev_stage", "LT+DpadLeft"),
+        ("pad_cycle_camera", "LB+L3"),
+        ("pad_move_mod", "RT"),
+        ("pad_reset_pos", "RT+L3"),
+    ] {
+        pad.insert(action.into(), bind.into());
+    }
+    pad
+}
+
 fn detect_visf_pad_preset(pad: &BTreeMap<String, String>) -> &'static str {
-    for (name, swapped) in [("standard", false), ("swapped", true)] {
-        let base = visf_pad_defaults(swapped);
+    for (name, base) in [
+        ("standard", visf_pad_defaults(false)),
+        ("swapped", visf_pad_defaults(true)),
+        ("vise", visf_vise_pad()),
+    ] {
         if VISF_PAD_KEYS.iter().all(|k| {
             let a = pad.get(*k).map(String::as_str).unwrap_or("None").trim();
             let b = base.get(*k).map(String::as_str).unwrap_or("None").trim();
@@ -961,11 +980,15 @@ fn visf_preset_keys(preset: &str) -> BTreeMap<String, String> {
             m.insert(k.into(), v.into());
         }
     }
+    if norm == "vise" {
+        m.insert("next_pack".into(), "Backslash".into());
+        m.insert("end_scene".into(), "Backspace".into());
+    }
     m
 }
 
 fn detect_visf_preset(keys: &BTreeMap<String, String>) -> &'static str {
-    for p in ["default", "tkl", "vodka_safe", "vodka_tkl"] {
+    for p in ["default", "tkl", "vodka_safe", "vodka_tkl", "vise"] {
         let base = visf_preset_keys(p);
         if VISF_ACTION_KEYS.iter().all(|k| {
             let a = keys.get(*k).map(String::as_str).unwrap_or("None").trim();
@@ -1273,11 +1296,14 @@ fn write_visf_keybinds(path: &Path, kb: &VisfKeybinds) -> Result<(), String> {
 /// Streaming scan for the compiled-in `6sex-mods` marker (`SIXSEX_PAUSE_ENTRIES`) inside an `.exe`.
 /// Returns `true` for ANY older legacy/custom modded `larp.exe` and `false` for stock `larp.exe`.
 fn exe_has_compiled_in_mods(path: &Path) -> bool {
-    const MARKER: &[u8] = b"SIXSEX_PAUSE_ENTRIES";
+    file_contains(path, b"SIXSEX_PAUSE_ENTRIES")
+}
+
+fn file_contains(path: &Path, marker: &[u8]) -> bool {
     let Ok(mut f) = fs::File::open(path) else {
         return false;
     };
-    let mut buf = vec![0u8; 256 * 1024 + MARKER.len()];
+    let mut buf = vec![0u8; 256 * 1024 + marker.len()];
     let mut carry = 0usize;
     loop {
         let n = match f.read(&mut buf[carry..]) {
@@ -1286,10 +1312,10 @@ fn exe_has_compiled_in_mods(path: &Path) -> bool {
             Err(_) => return false,
         };
         let end = carry + n;
-        if buf[..end].windows(MARKER.len()).any(|w| w == MARKER) {
+        if buf[..end].windows(marker.len()).any(|w| w == marker) {
             return true;
         }
-        carry = (MARKER.len() - 1).min(end);
+        carry = (marker.len() - 1).min(end);
         buf.copy_within(end - carry..end, 0);
     }
 }
@@ -1374,6 +1400,9 @@ fn detect_install(app: &App, layout: &Layout, cat: &Catalog) -> (Option<String>,
     // 1) Universal DLL mod loader (`bin\xinput1_4.dll` + `bin\sixsex_mods.dll`): survives every LARP update!
     let loader = layout.loader_dll();
     let payload = layout.payload_dll();
+    if payload.is_file() && !loader.is_file() && layout.vise_proxy() {
+        return (Some("outdated".into()), Some("universal"), false);
+    }
     if loader.is_file() && payload.is_file() {
         let lh = file_hash(app, &loader);
         let ph = file_hash(app, &payload);
@@ -1400,8 +1429,6 @@ fn detect_install(app: &App, layout: &Layout, cat: &Catalog) -> (Option<String>,
         }
         // Built-in catalog (before online fetch): still verify bundled plugin DLLs & VISF packs exist on disk!
         let bundled_plugins_present = [
-            "mods/custom_radio.dll",
-            "mods/chainsaw.dll",
             "mods/vi_body.dll",
             "mods/car_wardrobe.dll",
             "mods/lucia_emotes.dll",
@@ -1829,6 +1856,7 @@ fn status(app: &App) -> Status {
     });
     Status {
         release_repo: RELEASE_REPO,
+        vise: layout.as_ref().is_some_and(Layout::vise_proxy),
         vicehook: layout.as_ref().map(|l| vicehook::inspect(l, Some(app))),
         root: root.as_ref().map(|r| r.display().to_string()),
         exe_name,
@@ -2140,6 +2168,8 @@ fn install_zip(
 
     let mut plan: Vec<(usize, PathBuf, bool)> = Vec::new();
     let mut has_exe = false;
+    let vise = layout.vise_proxy();
+    let mut has_native_loader = false;
     let mut has_loader_dll = false;
     let mut has_payload_dll = false;
 
@@ -2165,6 +2195,12 @@ fn install_zip(
                 let is_launcher = is_single && rest.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe"));
                 if is_single && rest.file_name().is_some_and(|n| n.eq_ignore_ascii_case(LOADER_DLL)) {
                     has_loader_dll = true;
+                    if vise {
+                        continue;
+                    }
+                }
+                if rest == Path::new(NATIVE_LOADER) {
+                    has_native_loader = true;
                 }
                 if is_single && rest.file_name().is_some_and(|n| n.eq_ignore_ascii_case(PAYLOAD_DLL)) {
                     has_payload_dll = true;
@@ -2192,14 +2228,6 @@ fn install_zip(
                     plan.push((i, rel, true));
                 }
             }
-            Some("custom-radios") => {
-                // Never overwrite a player's existing stations.ini, and don't track custom-radios
-                // in backup `added` so Restore never deletes user music or station tools.
-                if rest.to_string_lossy().eq_ignore_ascii_case("stations.ini") && root.join(&rel).is_file() {
-                    continue;
-                }
-                plan.push((i, rel, false));
-            }
             _ => continue,
         }
     }
@@ -2209,6 +2237,9 @@ fn install_zip(
         return Err("The package has neither universal mod DLLs (xinput1_4.dll + sixsex_mods.dll) nor a launcher .exe in bin/.".into());
     }
 
+    if vise && (!is_universal || !has_native_loader) {
+        return Err("VISE needs a 6sex package with the native LARP loader. Select v0.7.88 or newer.".into());
+    }
     if is_universal && plan.iter().any(|(_, path, _)| path == Path::new(vicehook::DLL)) {
         vicehook::prepare(layout, &mut plan);
     }
@@ -2223,7 +2254,7 @@ fn install_zip(
     // If the player previously installed an older compiled-in modded `larp.exe` (via 6sex Mod
     // Manager v0.1/v0.2/v0.4) and we have their clean stock `larp.exe` in `6sex-backup`,
     // automatically restore stock `larp.exe` before placing the universal DLLs so `xinput1_4.dll`
-    // does NOT back off and skip loading `sixsex_mods.dll` / `custom_radio.dll`!
+    // does NOT back off and skip loading `sixsex_mods.dll`!
     let cur_ver = version_in(&build_line(layout)).map(|(a, b, c)| format!("{a}.{b}.{c}"));
     if is_universal
         && (exe_has_compiled_in_mods(&layout.exe)
@@ -2341,18 +2372,22 @@ fn install_zip(
 fn restore_backup(layout: &Layout) -> Result<(), String> {
     let root = layout.home.as_path();
     let backup = root.join(BACKUP_DIR);
+    // A previous 6sex install may have recorded the proxy before VISE took ownership.
+    let protected = layout.vise_proxy().then(|| layout.dir.join(LOADER_DLL));
+    let keep = |path: &Path| protected.as_ref().is_some_and(|p| {
+        p.as_os_str().eq_ignore_ascii_case(path.as_os_str())
+    });
     let mut removed_dlls = false;
     for dll in [
-        layout.loader_dll(),
+        layout.dir.join(LOADER_DLL),
+        layout.dir.join(NATIVE_LOADER),
         layout.payload_dll(),
-        layout.dir.join("mods").join("custom_radio.dll"),
-        layout.dir.join("mods").join("chainsaw.dll"),
         layout.dir.join("mods").join("vi_body.dll"),
         layout.dir.join("mods").join("car_wardrobe.dll"),
         layout.dir.join("mods").join("lucia_emotes.dll"),
         layout.dir.join("mods").join("salon_plus.dll"),
     ] {
-        if dll.is_file() {
+        if !keep(&dll) && dll.is_file() {
             fs::remove_file(&dll).map_err(|e| format!("Could not remove {}: {e}", dll.display()))?;
             removed_dlls = true;
         }
@@ -2374,7 +2409,7 @@ fn restore_backup(layout: &Layout) -> Result<(), String> {
     for key in &list.replaced {
         let rel = safe_rel(key).ok_or("The backup list is damaged.")?;
         let dst = root.join(&rel);
-        if version_changed && dst == layout.exe {
+        if keep(&dst) || (version_changed && dst == layout.exe) {
             // Skip overwriting the newer LARP exe with an outdated backup!
             continue;
         }
@@ -2384,7 +2419,7 @@ fn restore_backup(layout: &Layout) -> Result<(), String> {
         }
     }
     for key in &list.added {
-        if let Some(rel) = safe_rel(key) {
+        if let Some(rel) = safe_rel(key) && !keep(&root.join(&rel)) {
             let _ = fs::remove_file(root.join(rel));
         }
     }
@@ -2411,6 +2446,9 @@ fn is_preserved_on_larp_update(rel: &Path) -> bool {
             | "logs"
             | "6sex-backup"
     ) || s == format!("bin/{LOADER_DLL}")
+        || matches!(s.as_str(), "bin/xinput1_4_orig.dll" | "bin/vise_core.dll" | "bin/vise.ini"
+            | "bin/vise-bundle.json" | "bin/vicehook.dll" | "bin/vicehook.ini")
+        || ["bin/plugins/", "bin/scripts/", "bin/profiles/", "bin/packages/"].iter().any(|prefix| s.starts_with(prefix))
         || s == format!("bin/{PAYLOAD_DLL}")
         || s.starts_with("bin/mods/")
 }
@@ -2812,7 +2850,7 @@ fn detect_zip_prefix(zip: &mut zip::ZipArchive<fs::File>) -> Option<String> {
 }
 
 /// Applies an official LARP release zip directly over the player's folder while preserving
-/// ALL mods (`xinput1_4.dll`, `sixsex_mods.dll`, `mods\`), `mods.ini`, `custom-radios\`, saves
+/// ALL mods (`xinput1_4.dll`, `sixsex_mods.dll`, `mods\`), `mods.ini`, saves
 /// (`data\`), shader cache (`cache\`), `game-dir.txt`, `options.ini`, `controls.ini`,
 /// existing `series-x.cmd`/`series-s.cmd`, and merging custom `$env:` / `$args_` settings
 /// inside `bin\launch.ps1`.
@@ -3157,7 +3195,7 @@ async fn set_visf_keybind(app: State<'_, App>, action: String, value: String) ->
 async fn apply_visf_keybind_preset(app: State<'_, App>, preset: String) -> Result<Status, String> {
     let layout = layout_or_err(&app)?;
     let norm = preset.trim().to_ascii_lowercase();
-    if !matches!(norm.as_str(), "default" | "tkl" | "vodka_safe" | "vodka_tkl") {
+    if !matches!(norm.as_str(), "default" | "tkl" | "vodka_safe" | "vodka_tkl" | "vise") {
         return Err(format!("Unknown VISF keybind preset: {preset}"));
     }
     let mut kb = read_visf_keybinds(&layout);
@@ -3193,12 +3231,17 @@ async fn set_visf_padbind(app: State<'_, App>, action: String, value: String) ->
 }
 
 #[tauri::command]
-async fn set_visf_controller_swap(app: State<'_, App>, swap: bool) -> Result<Status, String> {
+async fn set_visf_controller_preset(app: State<'_, App>, preset: String) -> Result<Status, String> {
     let layout = layout_or_err(&app)?;
     let mut kb = read_visf_keybinds(&layout);
-    kb.controller_swap_modifiers = swap;
-    kb.pad = visf_pad_defaults(swap);
-    kb.pad_preset = if swap { "swapped".to_owned() } else { "standard".to_owned() };
+    kb.pad = match preset.as_str() {
+        "standard" => visf_pad_defaults(false),
+        "swapped" => visf_pad_defaults(true),
+        "vise" => visf_vise_pad(),
+        _ => return Err(format!("Unknown VISF controller preset: {preset}")),
+    };
+    kb.controller_swap_modifiers = preset == "swapped";
+    kb.pad_preset = preset;
     write_visf_keybinds(&layout.intimacy_keys_ini(), &kb)?;
     Ok(status(&app))
 }
@@ -3213,10 +3256,10 @@ async fn install_online(handle: AppHandle, app: State<'_, App>, automatic: bool)
     refuse_if_running(&app)?;
     emit(&handle, "Checking for the newest version", 0, 0);
     let (cat, assets) = tauri::async_runtime::spawn_blocking(fetch_catalog).await.map_err(|e| e.to_string())??;
-    // Audit Bug #5 fix: never downgrade a newer built-in catalog with an older online release.
-    if parse_version(&cat.version) >= parse_version(&built_in_catalog().version) {
-        *app.catalog.lock().unwrap() = (cat.clone(), "online");
+    if parse_version(&cat.version) < parse_version(&built_in_catalog().version) {
+        return Err("The online release is older than this manager's bundled catalog. Use the matching ZIP for a manual install.".into());
     }
+    *app.catalog.lock().unwrap() = (cat.clone(), "online");
     let check = check_launcher(&layout, &cat);
     if !check.ok {
         return Err(check.message);
@@ -3338,45 +3381,6 @@ async fn play(app: State<'_, App>) -> Result<Status, String> {
             .map_err(|e| format!("Could not start {name}: {e}"))?;
     }
     Ok(status(&app))
-}
-
-fn ensure_radio_editor_files(home: &Path) -> Result<(PathBuf, PathBuf), String> {
-    let radio_dir = home.join("custom-radios");
-    let tools_dir = radio_dir.join("tools");
-    fs::create_dir_all(&tools_dir).map_err(|e| format!("Could not create custom-radios folder: {e}"))?;
-    let cmd_path = radio_dir.join("Edit-Radio-Stations.cmd");
-    let guide_path = radio_dir.join("HOW-TO-ADD-MUSIC.txt");
-    let ps1_path = tools_dir.join("radio-editor.ps1");
-    for (p, bytes) in [
-        (&cmd_path, EMBED_RADIO_EDITOR_CMD),
-        (&guide_path, EMBED_RADIO_GUIDE_TXT),
-        (&ps1_path, EMBED_RADIO_EDITOR_PS1),
-    ] {
-        if fs::read(p).ok().as_deref() != Some(bytes) {
-            fs::write(p, bytes).map_err(|e| format!("Could not write {}: {e}", p.display()))?;
-        }
-    }
-    Ok((cmd_path, ps1_path))
-}
-
-/// Resolves Windows PowerShell 5.1 (`%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`),
-/// which hosts WPF (`PresentationFramework`) reliably even when `PATH` is customized or missing it.
-fn resolve_powershell_exe() -> PathBuf {
-    if let Some(sysroot) = std::env::var_os("SystemRoot").filter(|v| !v.is_empty()) {
-        let full = PathBuf::from(sysroot)
-            .join("System32")
-            .join("WindowsPowerShell")
-            .join("v1.0")
-            .join("powershell.exe");
-        if full.is_file() {
-            return full;
-        }
-    }
-    let fallback = PathBuf::from(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
-    if fallback.is_file() {
-        return fallback;
-    }
-    PathBuf::from("powershell.exe")
 }
 
 #[tauri::command]
@@ -3570,99 +3574,6 @@ async fn open_body_presets_folder(window: tauri::WebviewWindow, app: State<'_, A
 }
 
 #[tauri::command]
-async fn open_radio_editor(window: tauri::WebviewWindow, app: State<'_, App>) -> Result<(), String> {
-    // Only ignore if the manager window is minimized/hidden (never silently drop real clicks when
-    // WebView2 reports flaky `is_focused() == false`; gamepad polling already guards background input).
-    if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
-        return Ok(());
-    }
-    let layout = layout_or_err(&app)?;
-    let (_cmd_path, ps1_path) = ensure_radio_editor_files(&layout.home)?;
-    let radio_dir = layout.home.join("custom-radios");
-    let log_path = radio_dir.join("tools").join("editor-last.log");
-
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-        use std::os::windows::process::CommandExt;
-        use std::process::Stdio;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-        let ps_exe = resolve_powershell_exe();
-        let (stdout_cfg, stderr_cfg) = match fs::File::create(&log_path) {
-            Ok(f) => {
-                let err_f = f.try_clone().map(Stdio::from).unwrap_or_else(|_| Stdio::null());
-                (Stdio::from(f), err_f)
-            }
-            Err(_) => (Stdio::null(), Stdio::null()),
-        };
-
-        // Launch PowerShell directly (bypassing `cmd.exe /C` quoting/AutoRun bugs) without
-        // `-WindowStyle Hidden` so WPF activates cleanly in front of 6sex Mod Manager.
-        let mut child = std::process::Command::new(&ps_exe)
-            .args([
-                "-NoLogo",
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-STA",
-                "-File",
-            ])
-            .arg(&ps1_path)
-            .arg("-RadioDir")
-            .arg(&radio_dir)
-            .current_dir(&radio_dir)
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdin(Stdio::null())
-            .stdout(stdout_cfg)
-            .stderr(stderr_cfg)
-            .spawn()
-            .map_err(|e| format!("Could not launch PowerShell for the Radio Station Editor: {e}"))?;
-
-        // Catch immediate startup crashes instead of silently reporting success.
-        for _ in 0..10 {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            if let Ok(Some(exit)) = child.try_wait() {
-                if !exit.success() {
-                    let detail = fs::read_to_string(&log_path)
-                        .ok()
-                        .map(|s| {
-                            s.lines()
-                                .map(str::trim)
-                                .filter(|l| !l.is_empty())
-                                .take(3)
-                                .collect::<Vec<_>>()
-                                .join(" | ")
-                        })
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or_else(|| format!("see {}", log_path.display()));
-                    return Err(format!(
-                        "Radio Station Editor exited early ({exit}): {detail}"
-                    ));
-                }
-                return Ok(());
-            }
-        }
-        Ok(())
-    })
-    .await
-    .map_err(|e| format!("Could not open the Radio Station Editor: {e}"))?
-}
-
-#[tauri::command]
-async fn open_radio_folder(window: tauri::WebviewWindow, app: State<'_, App>) -> Result<(), String> {
-    if !window.is_focused().unwrap_or(false) {
-        return Ok(());
-    }
-    let layout = layout_or_err(&app)?;
-    let _ = ensure_radio_editor_files(&layout.home);
-    let radio_dir = layout.home.join("custom-radios");
-    std::process::Command::new("explorer")
-        .arg(&radio_dir)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-#[tauri::command]
 async fn open_folder(window: tauri::WebviewWindow, app: State<'_, App>) -> Result<(), String> {
     if !window.is_focused().unwrap_or(false) {
         return Ok(());
@@ -3743,14 +3654,12 @@ fn main() {
             set_visf_keybind,
             set_visf_padbind,
             apply_visf_keybind_preset,
-            set_visf_controller_swap,
+            set_visf_controller_preset,
             install_online,
             install_file,
             restore,
             play,
             open_folder,
-            open_radio_editor,
-            open_radio_folder,
             open_body_preset_installer,
             open_body_presets_folder,
             pick_game_dir,
@@ -3773,10 +3682,10 @@ mod tests {
     #[test]
     fn built_in_catalog_parses() {
         let c = built_in_catalog();
-        assert!(c.mods.iter().any(|m| m.id == "custom-radio"));
+        assert!(c.mods.iter().any(|m| m.id == "intimacy"));
         assert!(c.mods.iter().any(|m| m.id == "classic-mode"));
         assert!(c.mods.iter().any(|m| m.id == "first-person"));
-        assert!(c.mods.iter().any(|m| m.id == "chainsaw"));
+        assert!(!c.mods.iter().any(|m| matches!(m.id.as_str(), "custom-radio" | "chainsaw")));
         assert!(c.mods.iter().any(|m| m.id == "car-wardrobe"));
         assert!(c.mods.iter().any(|m| m.id == "lucia-emotes"));
         let hook = c.mods.iter().find(|m| m.id == "vicehook").unwrap();
@@ -3822,12 +3731,12 @@ mod tests {
         let o = zip::write::SimpleFileOptions::default();
         z.start_file("bin/xinput1_4.dll", o).unwrap();
         z.write_all(b"LOADER").unwrap();
+        z.start_file("bin/mods/sixsex_loader.dll", o).unwrap();
+        z.write_all(b"LOADER").unwrap();
         z.start_file("bin/sixsex_mods.dll", o).unwrap();
         z.write_all(payload).unwrap();
-        z.start_file("bin/mods/custom_radio.dll", o).unwrap();
-        z.write_all(b"CUSTOM_RADIO_PLUGIN").unwrap();
-        z.start_file("bin/mods/chainsaw.dll", o).unwrap();
-        z.write_all(b"CHAINSAW_PLUGIN").unwrap();
+        z.start_file("bin/mods/vi_body.dll", o).unwrap();
+        z.write_all(b"VI_BODY_PLUGIN").unwrap();
         z.start_file("bin/mods/car_wardrobe.dll", o).unwrap();
         z.write_all(b"CAR_WARDROBE_PLUGIN").unwrap();
         z.start_file("bin/mods/lucia_emotes.dll", o).unwrap();
@@ -3840,10 +3749,6 @@ mod tests {
         }
         z.start_file("mods/lucia_emotes/poses/01_tease_sway.panim", o).unwrap();
         z.write_all(b"PANM_STARTER").unwrap();
-        z.start_file("custom-radios/Edit-Radio-Stations.cmd", o).unwrap();
-        z.write_all(b"@echo off\r\n").unwrap();
-        z.start_file("custom-radios/stations.ini", o).unwrap();
-        z.write_all(b"SHOULD NOT OVERWRITE EXISTING").unwrap();
         z.finish().unwrap();
         zp
     }
@@ -3884,6 +3789,7 @@ mod tests {
             install_zip(&progress, &layout, &cat, &make_universal_zip(&dir, "old.zip", b"OLD")).unwrap();
             install_zip(&progress, &layout, &cat, &zip).unwrap();
             assert!(layout.payload_dll().is_file());
+            assert_eq!(sha256_file(&bin.join(NATIVE_LOADER)).unwrap(), cat.universal.as_ref().unwrap().loader_sha256);
             assert!(intimacy_packs_present(&layout));
             for pack in BUNDLED_INTIMACY_PACKS {
                 let folder = dir.join("mods/intimacy/packs").join(pack);
@@ -3899,6 +3805,9 @@ mod tests {
             }
             assert!(bin.join("mods/vi_body.dll").is_file());
             let spec = cat.universal.as_ref().unwrap();
+            assert!(!bin.join("mods/custom_radio.dll").exists());
+            assert!(!bin.join("mods/chainsaw.dll").exists());
+            assert!(!dir.join("custom-radios").exists());
             assert_eq!(spec.hook_files.len(), 5);
             assert_eq!(vicehook::inspect(&layout, None), vicehook::State::Bundled);
             assert!(!dir.join("mods/ViceMenu.asi").exists());
@@ -3938,6 +3847,103 @@ mod tests {
     }
 
     #[test]
+    fn vise_presets_round_trip_without_menu_shortcuts() {
+        let dir = std::env::temp_dir().join(format!("6sex-vise-keys-{}", std::process::id()));
+        fs::create_dir_all(dir.join("bin")).unwrap();
+        fs::write(dir.join("bin/larp.exe"), b"STOCK").unwrap();
+        let layout = find_layout(&dir).unwrap();
+        let mut kb = read_visf_keybinds(&layout);
+        kb.keys = visf_preset_keys("vise");
+        kb.pad = visf_vise_pad();
+        write_visf_keybinds(&layout.intimacy_keys_ini(), &kb).unwrap();
+        let saved = read_visf_keybinds(&layout);
+        assert_eq!(saved.preset, "vise");
+        assert_eq!(saved.pad_preset, "vise");
+        for key in saved.keys.values().flat_map(|v| v.split(',')) {
+            assert!(!matches!(key.trim(), "Insert" | "F4" | "F10"));
+        }
+        for bind in saved.pad.values() {
+            assert!(!matches!(bind.as_str(), "LB+DpadRight" | "RB+DpadLeft" | "LB+RB" | "RB+LB"));
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn restore_keeps_a_new_vise_proxy() {
+        let dir = std::env::temp_dir().join(format!("6sex-vise-restore-{}", std::process::id()));
+        let bin = dir.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(bin.join("larp.exe"), b"STOCK").unwrap();
+        let layout = find_layout(&dir).unwrap();
+        let zip = make_universal_zip(&dir, "univ.zip", b"PAYLOAD");
+        install_zip(&|_, _, _| {}, &layout, &built_in_catalog(), &zip).unwrap();
+        let proxy = bin.join(LOADER_DLL);
+        fs::write(&proxy, b"vise_xinput_proxy").unwrap();
+        assert_eq!(layout.loader_dll(), bin.join(NATIVE_LOADER));
+        restore_backup(&layout).unwrap();
+        assert_eq!(fs::read(proxy).unwrap(), b"vise_xinput_proxy");
+        assert!(!bin.join(NATIVE_LOADER).exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires SIXSEX_RELEASE_DIR and the extracted runner bundle in SIXSEX_VISE_DIR"]
+    fn packaged_vise_install_orders() {
+        let release = PathBuf::from(std::env::var_os("SIXSEX_RELEASE_DIR").unwrap());
+        let vise = PathBuf::from(std::env::var_os("SIXSEX_VISE_DIR").unwrap());
+        let cat: Catalog = serde_json::from_slice(&fs::read(release.join("catalog.json")).unwrap()).unwrap();
+        let spec = cat.universal.as_ref().unwrap();
+        let zip = release.join(&spec.file);
+        let app = App {
+            config: Mutex::new(Config::default()),
+            catalog: Mutex::new((cat.clone(), "test")),
+            larp_release: Mutex::new(None),
+            hashes: Mutex::new(HashMap::new()),
+            compiled_mods: Mutex::new(HashMap::new()),
+            mandy_patch: Mutex::new(None),
+            pester_patch: Mutex::new(None),
+            busy: Mutex::new(false),
+        };
+        let files = [LOADER_DLL, "vise_core.dll", "ViceHook.dll", "vise.ini", "vise-bundle.json"];
+        for vise_first in [true, false] {
+            let dir = std::env::temp_dir().join(format!("6sex-vise-{}-{vise_first}", std::process::id()));
+            let bin = dir.join("bin");
+            fs::create_dir_all(&bin).unwrap();
+            fs::write(bin.join("larp.exe"), b"STOCK").unwrap();
+            let layout = find_layout(&dir).unwrap();
+            let install = || install_zip(&|_, _, _| {}, &layout, &cat, &zip).unwrap();
+            if !vise_first {
+                install();
+                assert!(!layout.vise_proxy());
+                fs::rename(bin.join(LOADER_DLL), bin.join("xinput1_4_orig.dll")).unwrap();
+            }
+            for file in files {
+                fs::copy(vise.join(file), bin.join(file)).unwrap();
+                assert!(is_preserved_on_larp_update(&Path::new("bin").join(file)));
+            }
+            assert!(layout.vise_proxy());
+            for _ in 0..2 {
+                install();
+                assert_eq!(sha256_file(&layout.loader_dll()).unwrap(), spec.loader_sha256);
+                assert!(detect_install(&app, &layout, &cat).2);
+                assert_eq!(dir.join(vicehook::DLL).exists(), !vise_first);
+                assert_eq!(vicehook::inspect(&layout, None), if vise_first {
+                    vicehook::State::Vise
+                } else {
+                    vicehook::State::Bundled
+                });
+            }
+            restore_backup(&layout).unwrap();
+            assert!(!layout.payload_dll().exists());
+            assert!(!bin.join(NATIVE_LOADER).exists());
+            for file in files {
+                assert_eq!(sha256_file(&bin.join(file)).unwrap(), sha256_file(&vise.join(file)).unwrap());
+            }
+            fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
     fn universal_dll_mods_survive_larp_update_and_preserve_user_data() {
         let dir = std::env::temp_dir().join(format!("6sex-mm-univ-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -3946,7 +3952,7 @@ mod tests {
         fs::create_dir_all(dir.join("data")).unwrap();
         fs::write(dir.join("BUILD.txt"), "LARP v1.2.3 (FULL - Windows NVIDIA (main))\r\n").unwrap();
         fs::write(dir.join("bin").join("larp.exe"), b"STOCK_123").unwrap();
-        fs::write(dir.join("mods.ini"), "custom_radio.on = 1\n").unwrap();
+        fs::write(dir.join("mods.ini"), "intimacy.enabled = 1\n").unwrap();
         fs::write(dir.join("custom-radios").join("stations.ini"), "yeat\n").unwrap();
         fs::write(dir.join("data").join("save.dat"), b"MY_SAVE").unwrap();
 
@@ -3962,14 +3968,11 @@ mod tests {
         assert_eq!(fs::read(dir.join("bin").join("larp.exe")).unwrap(), b"STOCK_123");
         assert_eq!(fs::read(dir.join("bin").join("xinput1_4.dll")).unwrap(), b"LOADER");
         assert_eq!(fs::read(dir.join("bin").join("sixsex_mods.dll")).unwrap(), b"PAYLOAD_V1");
-        assert_eq!(fs::read(dir.join("bin").join("mods").join("custom_radio.dll")).unwrap(), b"CUSTOM_RADIO_PLUGIN");
-        assert_eq!(fs::read(dir.join("bin").join("mods").join("chainsaw.dll")).unwrap(), b"CHAINSAW_PLUGIN");
+        assert_eq!(fs::read(dir.join("bin").join("mods").join("vi_body.dll")).unwrap(), b"VI_BODY_PLUGIN");
         assert_eq!(fs::read(dir.join("bin").join("mods").join("car_wardrobe.dll")).unwrap(), b"CAR_WARDROBE_PLUGIN");
         assert_eq!(fs::read(dir.join("bin").join("mods").join("lucia_emotes.dll")).unwrap(), b"LUCIA_EMOTES_PLUGIN");
         assert_eq!(fs::read(dir.join("bin").join("mods").join("salon_plus.dll")).unwrap(), b"SALON_PLUS_PLUGIN");
         assert_eq!(fs::read(dir.join("mods").join("lucia_emotes").join("poses").join("01_tease_sway.panim")).unwrap(), b"PANM_STARTER");
-        assert!(dir.join("custom-radios").join("Edit-Radio-Stations.cmd").is_file());
-        // Existing user stations.ini must NOT be overwritten on install/update!
         assert_eq!(fs::read_to_string(dir.join("custom-radios").join("stations.ini")).unwrap(), "yeat\n");
 
         // Update LARP from v1.2.3 -> v1.2.4: larp.exe & BUILD.txt update, ALL mods + user data preserved!
@@ -3978,27 +3981,23 @@ mod tests {
         assert!(fs::read_to_string(dir.join("BUILD.txt")).unwrap().contains("v1.2.4"));
         assert_eq!(fs::read(dir.join("bin").join("xinput1_4.dll")).unwrap(), b"LOADER");
         assert_eq!(fs::read(dir.join("bin").join("sixsex_mods.dll")).unwrap(), b"PAYLOAD_V1");
-        assert_eq!(fs::read(dir.join("bin").join("mods").join("custom_radio.dll")).unwrap(), b"CUSTOM_RADIO_PLUGIN");
-        assert_eq!(fs::read(dir.join("bin").join("mods").join("chainsaw.dll")).unwrap(), b"CHAINSAW_PLUGIN");
+        assert_eq!(fs::read(dir.join("bin").join("mods").join("vi_body.dll")).unwrap(), b"VI_BODY_PLUGIN");
         assert_eq!(fs::read(dir.join("bin").join("mods").join("car_wardrobe.dll")).unwrap(), b"CAR_WARDROBE_PLUGIN");
         assert_eq!(fs::read(dir.join("bin").join("mods").join("lucia_emotes.dll")).unwrap(), b"LUCIA_EMOTES_PLUGIN");
         assert_eq!(fs::read(dir.join("bin").join("mods").join("salon_plus.dll")).unwrap(), b"SALON_PLUS_PLUGIN");
-        assert_eq!(fs::read_to_string(dir.join("mods.ini")).unwrap(), "custom_radio.on = 1\n");
+        assert_eq!(fs::read_to_string(dir.join("mods.ini")).unwrap(), "intimacy.enabled = 1\n");
         assert_eq!(fs::read_to_string(dir.join("custom-radios").join("stations.ini")).unwrap(), "yeat\n");
         assert_eq!(fs::read(dir.join("data").join("save.dat")).unwrap(), b"MY_SAVE");
 
-        // Restore cleanly removes mod DLLs without touching stock LARP v1.2.4 exe or custom-radios!
         restore_backup(&l).unwrap();
         assert_eq!(fs::read(dir.join("bin").join("larp.exe")).unwrap(), b"STOCK_124");
         assert!(!dir.join("bin").join("xinput1_4.dll").exists());
         assert!(!dir.join("bin").join("sixsex_mods.dll").exists());
-        assert!(!dir.join("bin").join("mods").join("custom_radio.dll").exists());
-        assert!(!dir.join("bin").join("mods").join("chainsaw.dll").exists());
+        assert!(!dir.join("bin").join("mods").join("vi_body.dll").exists());
         assert!(!dir.join("bin").join("mods").join("car_wardrobe.dll").exists());
         assert!(!dir.join("bin").join("mods").join("lucia_emotes.dll").exists());
         assert!(!dir.join("bin").join("mods").join("salon_plus.dll").exists());
         assert!(dir.join("mods").join("lucia_emotes").join("poses").join("01_tease_sway.panim").is_file());
-        assert!(dir.join("custom-radios").join("Edit-Radio-Stations.cmd").is_file());
         assert_eq!(fs::read_to_string(dir.join("custom-radios").join("stations.ini")).unwrap(), "yeat\n");
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -4058,7 +4057,7 @@ mod tests {
         assert!(!exe_has_compiled_in_mods(&l.exe));
         assert_eq!(fs::read(&l.exe).unwrap(), b"CLEAN_STOCK_123");
         assert_eq!(fs::read(dir.join("bin").join("xinput1_4.dll")).unwrap(), b"LOADER");
-        assert_eq!(fs::read(dir.join("bin").join("mods").join("custom_radio.dll")).unwrap(), b"CUSTOM_RADIO_PLUGIN");
+        assert_eq!(fs::read(dir.join("bin").join("mods").join("vi_body.dll")).unwrap(), b"VI_BODY_PLUGIN");
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -4449,8 +4448,7 @@ mod tests {
         assert_eq!(fs::read(dir.join("vodka.exe")).unwrap(), b"VODKA_CORE");
         assert_eq!(fs::read(dir.join("xinput1_4.dll")).unwrap(), b"LOADER");
         assert_eq!(fs::read(dir.join("sixsex_mods.dll")).unwrap(), b"PAYLOAD_VODKA");
-        assert_eq!(fs::read(dir.join("mods").join("custom_radio.dll")).unwrap(), b"CUSTOM_RADIO_PLUGIN");
-        assert_eq!(fs::read(dir.join("mods").join("chainsaw.dll")).unwrap(), b"CHAINSAW_PLUGIN");
+        assert_eq!(fs::read(dir.join("mods").join("vi_body.dll")).unwrap(), b"VI_BODY_PLUGIN");
         assert_eq!(fs::read(dir.join("mods").join("car_wardrobe.dll")).unwrap(), b"CAR_WARDROBE_PLUGIN");
         assert_eq!(fs::read(dir.join("mods").join("lucia_emotes.dll")).unwrap(), b"LUCIA_EMOTES_PLUGIN");
         assert_eq!(fs::read(dir.join("mods").join("salon_plus.dll")).unwrap(), b"SALON_PLUS_PLUGIN");
@@ -4463,8 +4461,7 @@ mod tests {
         assert_eq!(fs::read(dir.join("vodka.exe")).unwrap(), b"VODKA_CORE");
         assert!(!dir.join("xinput1_4.dll").exists());
         assert!(!dir.join("sixsex_mods.dll").exists());
-        assert!(!dir.join("mods").join("custom_radio.dll").exists());
-        assert!(!dir.join("mods").join("chainsaw.dll").exists());
+        assert!(!dir.join("mods").join("vi_body.dll").exists());
         assert!(!dir.join("mods").join("car_wardrobe.dll").exists());
         assert!(!dir.join("mods").join("lucia_emotes.dll").exists());
         assert!(!dir.join("mods").join("salon_plus.dll").exists());
@@ -4545,32 +4542,6 @@ mod tests {
     }
 
     #[test]
-    fn radio_editor_files_and_powershell_resolution_work() {
-        let dir = std::env::temp_dir().join(format!("6sex-mm-radio-ed & (test)-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-
-        let (cmd_path, ps1_path) = ensure_radio_editor_files(&dir).expect("write editor files");
-        assert!(cmd_path.is_file(), "Edit-Radio-Stations.cmd written");
-        assert!(ps1_path.is_file(), "tools/radio-editor.ps1 written");
-        assert!(dir.join("custom-radios").join("HOW-TO-ADD-MUSIC.txt").is_file());
-
-        // Embedded radio-editor.ps1 must keep its UTF-8 BOM so Windows PowerShell 5.1 parses UTF-8 cleanly.
-        let ps1_bytes = fs::read(&ps1_path).unwrap();
-        assert!(ps1_bytes.starts_with(&[0xEF, 0xBB, 0xBF]), "radio-editor.ps1 must have UTF-8 BOM");
-
-        let ps_exe = resolve_powershell_exe();
-        assert!(!ps_exe.as_os_str().is_empty());
-        assert!(
-            ps_exe.to_string_lossy().to_ascii_lowercase().ends_with("powershell.exe"),
-            "unexpected powershell path: {}",
-            ps_exe.display()
-        );
-
-        fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
     fn detect_install_flags_outdated_payload_or_missing_vi_body_for_auto_update() {
         let dir = std::env::temp_dir().join(format!("6sex-mm-detect-outdated-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -4578,8 +4549,6 @@ mod tests {
         fs::write(dir.join("vodka.exe"), b"VODKA").unwrap();
         fs::write(dir.join("xinput1_4.dll"), b"OLD_LOADER").unwrap();
         fs::write(dir.join("sixsex_mods.dll"), b"OLD_PAYLOAD_0710").unwrap();
-        fs::write(dir.join("mods").join("custom_radio.dll"), b"OLD_RADIO").unwrap();
-        // Deliberately omit `mods/vi_body.dll` and `mods/chainsaw.dll` (matching an older v0.7.10 install).
 
         let layout = find_layout(&dir).unwrap();
         let mut cat = built_in_catalog();
@@ -4606,8 +4575,6 @@ mod tests {
         // 2) With online `universal` catalog (where `previous` is empty), outdated DLLs must return
         //    `"outdated"` (not `"custom"`) with `up_to_date = false` so auto-update replaces them!
         let mut plugins = BTreeMap::new();
-        plugins.insert("mods/custom_radio.dll".into(), "aaaa".into());
-        plugins.insert("mods/chainsaw.dll".into(), "bbbb".into());
         plugins.insert("mods/vi_body.dll".into(), "cccc".into());
         plugins.insert("mods/car_wardrobe.dll".into(), "dddd".into());
         plugins.insert("mods/lucia_emotes.dll".into(), "eeee".into());

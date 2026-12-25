@@ -80,7 +80,7 @@ static MODS_LOADED: AtomicBool = AtomicBool::new(false);
 // ---------------------------------------------------------------------------------------------
 // Logging (`<larp_root>\logs\6sex-loader.log`)
 
-fn self_dir() -> Option<PathBuf> {
+fn runner_dir() -> Option<PathBuf> {
     let h = SELF_MODULE.load(Ordering::Acquire) as HMODULE;
     let mut buf = [0u16; 1024];
     let n = unsafe { GetModuleFileNameW(h, buf.as_mut_ptr(), buf.len() as u32) } as usize;
@@ -88,11 +88,15 @@ fn self_dir() -> Option<PathBuf> {
         return None;
     }
     let path = PathBuf::from(String::from_utf16_lossy(&buf[..n]));
-    path.parent().map(PathBuf::from)
+    let parent = path.parent()?;
+    if parent.file_name().is_some_and(|n| n.eq_ignore_ascii_case("mods")) {
+        return parent.parent().map(PathBuf::from);
+    }
+    Some(parent.to_owned())
 }
 
 fn larp_root() -> Option<PathBuf> {
-    let d = self_dir()?;
+    let d = runner_dir()?;
     if d.file_name().is_some_and(|n| n.eq_ignore_ascii_case("bin")) {
         d.parent().map(PathBuf::from)
     } else {
@@ -415,10 +419,23 @@ unsafe extern "system" fn title_entry_trampoline(param: *mut c_void) -> u32 {
     unsafe { real_entry(param) }
 }
 
+// Older bundles leave these plugins in the directories scanned on every launch.
+fn is_retired_plugin(name: &std::ffi::OsStr) -> bool {
+    name.eq_ignore_ascii_case("custom_radio.dll") || name.eq_ignore_ascii_case("chainsaw.dll")
+}
+
+#[test]
+fn skips_retired_plugins_only() {
+    assert!(is_retired_plugin("Custom_Radio.DLL".as_ref()));
+    assert!(is_retired_plugin("CHAINSAW.dll".as_ref()));
+    assert!(!is_retired_plugin("vi_body.dll".as_ref()));
+    assert!(!is_retired_plugin("custom_radio_extra.dll".as_ref()));
+}
+
 fn load_and_init_mod_dlls(base: usize, tls_idx: u32) {
     let mut candidates: Vec<PathBuf> = Vec::new();
-    let mut seen_names: Vec<String> = Vec::new();
-    if let Some(dir) = self_dir() {
+    let mut seen_names = vec![String::from("sixsex_loader.dll")];
+    if let Some(dir) = runner_dir() {
         let primary = dir.join("sixsex_mods.dll");
         if primary.is_file() {
             candidates.push(primary);
@@ -431,7 +448,7 @@ fn load_and_init_mod_dlls(base: usize, tls_idx: u32) {
     if let Some(root) = larp_root() {
         plugin_dirs.push(root.join("mods"));
     }
-    if let Some(dir) = self_dir() {
+    if let Some(dir) = runner_dir() {
         let bin_mods = dir.join("mods");
         if !plugin_dirs.contains(&bin_mods) {
             plugin_dirs.push(bin_mods);
@@ -441,6 +458,7 @@ fn load_and_init_mod_dlls(base: usize, tls_idx: u32) {
         if let Ok(rd) = std::fs::read_dir(&mods_dir) {
             let mut extra: Vec<PathBuf> = rd
                 .flatten()
+                .filter(|e| !is_retired_plugin(&e.file_name()))
                 .map(|e| e.path())
                 .filter(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll")))
                 .collect();
@@ -502,6 +520,15 @@ pub extern "C" fn sixsex_loader_active() -> u32 {
     1
 }
 
+fn another_loader_active(this: HMODULE) -> bool {
+    ["xinput1_4.dll", "sixsex_loader.dll", "xinput1_4_orig.dll"].iter().any(|name| {
+        let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+        let other = unsafe { GetModuleHandleW(wide.as_ptr()) };
+        !other.is_null() && other != this
+            && unsafe { GetProcAddress(other, c"sixsex_loader_active".as_ptr().cast()) }.is_some()
+    })
+}
+
 fn is_gui_launcher_host() -> bool {
     let mut buf = [0u16; 1024];
     let n = unsafe { GetModuleFileNameW(std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
@@ -524,7 +551,7 @@ pub unsafe extern "system" fn DllMain(hinst: HMODULE, reason: u32, _reserved: *m
         unsafe { DisableThreadLibraryCalls(hinst) };
         // Patch ONLY the game runner's (`larp.exe` / `vodka.exe`) IAT slot for `LoadLibraryExW`
         // (no LoadLibraryW inside DllMain; skip GUI wrappers like `vodka-launcher.exe`).
-        if !is_gui_launcher_host() {
+        if !is_gui_launcher_host() && !another_loader_active(hinst) {
             let _ = unsafe { patch_host_iat_load_library_ex_w() };
         }
     }

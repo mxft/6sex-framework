@@ -100,7 +100,6 @@ def main() -> None:
     ap.add_argument("--loader", type=pathlib.Path, help="Path to built xinput1_4.dll")
     ap.add_argument("--payload", type=pathlib.Path, help="Path to built sixsex_mods.dll")
     ap.add_argument("--plugin", action="append", type=pathlib.Path, default=[], help="Bundled plugin DLL packed into bin/mods/<name>")
-    ap.add_argument("--radio-tools", type=pathlib.Path, default=None, help="Directory with Edit-Radio-Stations.cmd, HOW-TO-ADD-MUSIC.txt, radio-editor.ps1")
     ap.add_argument("--gesture-audio", type=pathlib.Path, default=os.environ.get("SIXSEX_GESTURE_AUDIO"),
                     help="Local directory with three High impact samples and touch.bank")
     ap.add_argument("--intimacy-packs", type=pathlib.Path, default=None, help="Directory with VISF drop-in .panim animation packs (packed into mods/intimacy/packs/)")
@@ -132,22 +131,13 @@ def main() -> None:
         zpath = a.out / name
         with zipfile.ZipFile(zpath, "w") as z:
             write_zip_entry(z, "bin/xinput1_4.dll", a.loader)
+            write_zip_entry(z, "bin/mods/sixsex_loader.dll", a.loader)
             write_zip_entry(z, "bin/sixsex_mods.dll", a.payload)
             for plug in a.plugin:
                 if plug.name.lower() == "vicehook.dll":
                     raise ValueError("The script runtime is supplied by --hook-kit")
                 write_zip_entry(z, f"bin/mods/{plug.name}", plug)
             hook_files = add_vicehook(z, a.hook_kit)
-            if a.radio_tools:
-                cmd_f = a.radio_tools / "Edit-Radio-Stations.cmd"
-                txt_f = a.radio_tools / "HOW-TO-ADD-MUSIC.txt"
-                ps1_f = a.radio_tools / "radio-editor.ps1"
-                if cmd_f.is_file():
-                    write_zip_entry(z, "custom-radios/Edit-Radio-Stations.cmd", cmd_f)
-                if txt_f.is_file():
-                    write_zip_entry(z, "custom-radios/HOW-TO-ADD-MUSIC.txt", txt_f)
-                if ps1_f.is_file():
-                    write_zip_entry(z, "custom-radios/tools/radio-editor.ps1", ps1_f)
             add_gesture_audio(z, gestures)
             if a.intimacy_packs and a.intimacy_packs.is_dir():
                 for pf in sorted(a.intimacy_packs.rglob("*")):
@@ -212,6 +202,7 @@ def main() -> None:
                 "size": mgr_dst.stat().st_size,
             }
         plugins_map = {f"mods/{plug.name}": sha256(plug) for plug in a.plugin}
+        plugins_map["mods/sixsex_loader.dll"] = sha256(a.loader)
         cat["universal"] = {
             "file": name,
             "sha256": sha256(zpath),

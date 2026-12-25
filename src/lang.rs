@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 use crate::lang_table::{ZH_EN, ZH_EN_TEMPLATES};
 
-/// Automatic leaves Custom Radio on the game's language and all other UI in English.
 const AUTO: u8 = 0;
 const ZH: u8 = 1;
 const EN: u8 = 2;
@@ -42,8 +41,7 @@ pub fn load() {
 fn save(index: usize) {
     let (mode, contents) = match index {
         1 => (ZH, "zh\n"),
-        2 => (EN, "en\n"),
-        _ => (AUTO, "auto\n"),
+        _ => (EN, "en\n"),
     };
     LANG.store(mode, Ordering::Relaxed);
     if let Some(path) = lang_file()
@@ -103,10 +101,9 @@ static EXTRA_EXACT: &[(&str, &str)] = &[
     ("鼻部穿孔", "Nose Piercing"),
     ("语言", "Language"),
     ("界面语言", "Interface Language"),
-    ("自动（英文，电台跟随游戏）", "Default (English, radio follows game)"),
     (
-        "选择界面语言。自动模式保留游戏的电台语言。",
-        "Choose the interface language. Default keeps the radio in the game language.",
+        "选择界面语言。",
+        "Choose the interface language.",
     ),
     ("在 Jack of Hearts 打卡上班", "Clock In at Jack of Hearts"),
     ("在 Delights Cabaret 打卡上班", "Clock In at Delights Cabaret"),
@@ -123,7 +120,6 @@ static EXTRA_EXACT: &[(&str, &str)] = &[
     ("关", "Off"),
     ("开", "On"),
     ("表情动作", "EMOTES"),
-    ("电锯", "Chainsaw"),
     ("手柄按键绑定", "CONTROLLER KEYBINDS"),
     ("键盘与鼠标按键绑定", "KEYBOARD & MOUSE KEYBINDS"),
     ("显示按键绑定", "SHOW KEYBINDS"),
@@ -361,15 +357,9 @@ pub fn register_choice() {
         group: "Language",
         key: "6sex.language",
         label: "Interface Language",
-        help: "Choose the interface language. Default keeps the radio in the game language.",
-        values: || {
-            vec![
-                "Default (English, radio follows game)".into(),
-                "简体中文".into(),
-                "English".into(),
-            ]
-        },
-        get: || mode() as usize,
+        help: "Choose the interface language.",
+        values: || vec!["English".into(), "简体中文".into()],
+        get: || usize::from(is_zh()),
         set: save,
     });
 }
@@ -381,6 +371,7 @@ mod tests {
     #[test]
     fn language_overrides_are_explicit() {
         assert_eq!(parse_mode(""), AUTO);
+        assert_eq!(parse_mode("auto"), AUTO);
         assert_eq!(parse_mode("unknown"), AUTO);
         assert_eq!(parse_mode("en\r\n"), EN);
         assert_eq!(parse_mode("ZH\n"), ZH);

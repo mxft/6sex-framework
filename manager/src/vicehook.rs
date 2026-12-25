@@ -9,6 +9,7 @@ const RELEASES: &str = include_str!("../vicehook-releases.txt");
 #[serde(rename_all = "lowercase")]
 pub enum State {
     Missing,
+    Vise,
     Bundled,
     Older,
     External,
@@ -52,12 +53,15 @@ pub fn inspect(layout: &Layout, app: Option<&App>) -> State {
     if disabled(&dll) || disabled(&alternate) {
         return State::Disabled;
     }
+    if layout.vise_proxy() && layout.dir.join("ViceHook.dll").is_file() {
+        return State::Vise;
+    }
     State::Missing
 }
 
 pub fn current(app: &App, layout: &Layout, package: Option<&UniversalPackage>) -> bool {
     match inspect(layout, Some(app)) {
-        State::External | State::Disabled => true,
+        State::External | State::Disabled | State::Vise => true,
         State::Older | State::Missing => false,
         State::Bundled => package.is_none_or(|u| {
             u.hook_files.iter().all(|(rel, want)| {
@@ -93,7 +97,7 @@ pub fn prepare(layout: &Layout, plan: &mut Vec<(usize, PathBuf, bool)>) {
         if !shared(rel) {
             return true;
         }
-        if matches!(state, State::External | State::Disabled) {
+        if matches!(state, State::External | State::Disabled | State::Vise) {
             return false;
         }
         *track = false;

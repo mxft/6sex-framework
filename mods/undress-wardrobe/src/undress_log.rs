@@ -478,7 +478,7 @@ pub fn install(base: usize, log_on: bool) {
     let _ = ms();
     let stubs = undress_stubs as *const () as usize;
     let mut placed = 0;
-    // Always place the two wheel UI probes (`ui_event`, `ui_reply`) so Undress and Radio work without SIXSEX_UNDRESS_LOG.
+    // Always place the two wheel UI probes (`ui_event`, `ui_reply`) so Undress works without SIXSEX_UNDRESS_LOG.
     for (i, (name, rva, entry, rip)) in
         PROBES.iter().enumerate().filter(|(_, (n, ..))| log_on || matches!(*n, "ui_event" | "ui_reply"))
     {

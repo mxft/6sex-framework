@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "sixsex-mods-dll"
-version = "0.7.87"
+version = "0.7.88"
 dependencies = [
  "classic-mode",
  "first-person",

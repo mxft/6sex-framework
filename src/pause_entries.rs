@@ -897,7 +897,7 @@ unsafe fn inject_entries(base: usize) -> bool {
 /// a while (e.g. a prompt). Set with [`set_label`]; read without waiting by the lookup hook.
 static LABELS: std::sync::Mutex<Vec<(u32, &'static std::ffi::CStr)>> = std::sync::Mutex::new(Vec::new());
 
-/// Dynamic UTF-8 texts (e.g. live radio station / song / artist names), stored in a fixed static ring buffer so
+/// Dynamic UTF-8 texts (e.g. player-defined preset names), stored in a fixed static ring buffer so
 /// pointers handed to the game's UI stay valid across many updates with zero heap leaks or use-after-free.
 const DYN_RING_SLOTS: usize = 512;
 const DYN_BUF_LEN: usize = 256;

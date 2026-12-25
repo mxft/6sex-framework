@@ -1,7 +1,7 @@
 //! 100% Native 4th Radial Wheel Tab (`WEAPONS | ITEMS | EMOTES | CLOTHES`).
 //!
 //! Works directly inside `SCRN_HudQuickSelect` (`WeaponWheelRoot` `0xAAE9_639C`) alongside
-//! `sixsex_mods.dll`'s `undress.rs` and `custom_radio.dll`:
+//! `sixsex_mods.dll`'s `undress.rs`:
 //! - `tab_pill.rs` clones `PRE_Tab_Vehicle` into `SP_Tabs` at index `2` (between `ITEMS` and
 //!   `CLOTHES`) so all 4 native tabs are visibly present in the top bar:
 //!     **`WEAPONS` | `ITEMS` | `EMOTES` | `CLOTHES`**

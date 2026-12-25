@@ -6,7 +6,7 @@
 //! while keeping channels 1 & 2 (pad speaker) strictly silent.
 //!
 //! Because WASAPI shared mode mixes cleanly across threads, this runs alongside Vodka/Larp's own
-//! `PadHaptics` forwarder and `chainsaw.dll` with zero hook conflicts and zero crate dependency changes.
+//! `PadHaptics` forwarder.
 
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};

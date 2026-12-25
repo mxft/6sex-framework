@@ -92,7 +92,7 @@ pub const RVA_TRY_GET_VIEW_MODE_CTL: usize = 0x0507_3C20;
 pub const ENTRY_TRY_GET_VIEW_MODE_CTL: &[u8] =
     &[0x48, 0x83, 0xEC, 0x28, 0xE8, 0xA7, 0x00, 0x00, 0x00, 0x84, 0xC0];
 
-/// Native `camGameplayDirector*` global (`0x1499FECE8`, verified in `first-person/src/lib.rs` & `chainsaw/src/rva.rs`).
+/// Native `camGameplayDirector*` global (`0x1499FECE8`, verified in `first-person/src/lib.rs`).
 pub const RVA_CAM_GAMEPLAY_DIRECTOR: usize = 0x099F_ECE8;
 /// Native `camScriptDirector` & `DEFAULT_SCRIPTED_CAMERA` (`0x0192_86A9`) RVAs
 /// (verified against 1.0.2.1 `game_scarlett_master.exe` in `vi-body/src/wardrobe_cam.rs`).
@@ -1340,7 +1340,7 @@ pub const PED_SPECIES_HUMAN: u32 = 0xF6A7_0676;
 
 /// Verified `ioPad` & `ioEffect` RVAs/offsets (`game_scarlett_master.exe` 1.0.2.1).
 /// NOTE: Chain the `.rdata` vtable slots (`RVA_PAD_UPDATE_SLOT` & `RVA_PAD_APPLY_SLOT`) rather
-/// than inline-detouring `RVA_PAD_APPLY` so plugins like `chainsaw.dll` still see pristine entry bytes.
+/// than inline-detouring `RVA_PAD_APPLY` so plugins still see pristine entry bytes.
 pub const RVA_PAD_UPDATE: usize = 0x007A_4150;
 pub const RVA_PAD_UPDATE_SLOT: usize = 0x065F_1CD0;
 pub const RVA_PAD_APPLY: usize = 0x00C1_6250;

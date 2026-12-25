@@ -1,7 +1,6 @@
 //! Self-contained x86-64 inline detour pool with safe cross-DLL `0xE9` / `FF 25` chaining.
 //!
-//! Safely chains in front of detours already installed by `sixsex_mods.dll`, VISF, `vi_body.dll`,
-//! `custom_radio.dll`, or `chainsaw.dll` without overwriting or breaking prior hooks.
+//! Safely chains in front of detours already installed by `sixsex_mods.dll`, VISF and `vi_body.dll`.
 
 use std::ffi::c_void;
 use std::sync::Mutex;

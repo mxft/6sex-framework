@@ -1,14 +1,13 @@
-## 6sex-mods v0.7.87
+## 6sex-mods v0.7.88
 
-This first release for LARP includes **6sex Mod Manager v0.3.87**. Download the manager below and select your LARP folder. For a manual install, use the universal ZIP from the same release.
+This update focuses on VISF. The package and **6sex Mod Manager v0.3.88** no longer include Custom Radio, Spotify integration, the station editor or the Chainsaw weapon.
 
-- A pink heart identifies the NPC approaching Jason. Focus on her to respond or keep walking to pass.
-- Toggle animation packs under **Pause → Mod Settings → Animation Packs**. Hold **F9** or **LB + Y** to adjust each actor’s outfit separately.
-- Private dances now support the **Spank** prompt, voice reactions and handprints. Tap for Spank or hold for a VIP offer when both are available.
-- OCum uses scene depth to hide effects behind characters and objects.
+The loader skips copies of both plugins left by earlier installs. Your music, playlists and settings stay in place. The game’s own radio is unchanged.
 
 ### Installation and compatibility
 
+- For VISE on LARP with native DLL loading, use the matching manager to keep VISE's XInput proxy. Manually extracting the ZIP over VISE will replace its proxy.
+- Optional VISE keyboard and controller presets leave the default VISE menu and hub shortcuts free.
 
 - **6sex Mod Manager** detects LARP installations and supports manual installation from a local ZIP.
 - The package includes community ViceHook with Lua and Luau support. The manager preserves disabled plugins and custom ViceHook builds.

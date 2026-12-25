@@ -388,6 +388,7 @@ function modValue(m) {
   if (m.id === "vicehook") {
     const state = S.vicehook;
     const labels = {
+      vise: "VISE",
       bundled: chineseUI ? "已安装" : "Installed",
       external: chineseUI ? "独立安装" : "External",
       older: chineseUI ? "可更新" : "Update",
@@ -448,7 +449,7 @@ function renderMods() {
     const fixBtn = el("button", null, (chineseUI ? "安装原版 LARP" : "Install Stock LARP"));
     fixBtn.onclick = () => installStockLarp();
     notice.append(
-      el("span", null, (chineseUI ? "你的 bin\\larp.exe 内置了旧版编译进去的模组，会阻止新的通用模组（如自定义电台）加载。请换成原版 larp.exe（会保留模组、自定义电台和存档）：" : "Your bin\\larp.exe has older compiled-in mods, which blocks new Universal mods (like Custom Radio). Swap in stock larp.exe (keeps mods, custom radios & saves):")),
+      el("span", null, (chineseUI ? "你的 bin\\larp.exe 内置了旧版编译进去的模组，会阻止新的通用模组加载。请换成原版 larp.exe（会保留模组和存档）：" : "Your bin\\larp.exe has older compiled-in mods, which blocks new Universal mods. Swap in stock larp.exe (keeps mods & saves):")),
       fixBtn
     );
     notice.hidden = false;
@@ -503,8 +504,9 @@ function renderMods() {
   const d = $("moddetail");
   d.replaceChildren();
   if (!m) return;
+  const viseBridge = m.id === "vicehook" && S.vicehook === "vise";
   const hero = el("div", "hero" + (m.always_on ? " menu" : ""));
-  hero.append(el("h1", null, m.name), el("div", "meta", (chineseUI ? `v${m.version}  ·  ${m.tag || "模组"}` : `v${m.version}  ·  ${m.tag || "MOD"}`)));
+  hero.append(el("h1", null, m.name), el("div", "meta", viseBridge ? "VISE" : (chineseUI ? `v${m.version}  ·  ${m.tag || "模组"}` : `v${m.version}  ·  ${m.tag || "MOD"}`)));
   const isHook = m.id === "vicehook";
   d.append(hero);
   // The help bar already shows the description. Keep the folder guide in view.
@@ -556,6 +558,7 @@ function renderMods() {
     d.append(el("div", "section-title", chineseUI ? "模组安装位置" : "Where to put your mods"));
     const guide = el("div", "hook-guide");
     const info = {
+      vise: chineseUI ? "由 VISE 提供 ViceHook 兼容层。请在 bin 文件夹下安装插件和脚本。" : "VISE provides the ViceHook bridge. Install its plugins and scripts under bin.",
       external: chineseUI ? "保留了已有的 ViceHook。请自行更新。请在现有 DLL 旁安装插件。" : "Your existing ViceHook is managed separately. Install plugins beside its DLL and update it yourself.",
       disabled: chineseUI ? "ViceHook 已禁用。请在启动器中重新启用，或在关闭游戏后移除 DLL 的 .off 或 .disabled 后缀。" : "ViceHook is disabled. Enable it in the launcher or remove the DLL’s .off or .disabled suffix with the game closed.",
       older: chineseUI ? "选择更新模组以升级旧版 ViceHook。" : "Choose Update Mods to upgrade the older ViceHook release.",
@@ -564,7 +567,12 @@ function renderMods() {
       ? "关闭游戏。打开含 mods.ini 的启动器文件夹。只安装可信的模组。"
       : "Close the game. Open the launcher folder containing mods.ini. Only install trusted mods.")));
     const folders = el("dl");
-    for (const [label, path] of [
+    for (const [label, path] of viseBridge ? [
+      [chineseUI ? "脚本运行库" : "Script runtime", "bin\\ViceHook.dll"],
+      [chineseUI ? "ASI 插件" : "ASI plugins", "bin\\plugins\\*.asi"],
+      ["Luau", "bin\\scripts\\"],
+      [chineseUI ? "VISE 模组包" : "VISE packages", "bin\\packages\\<id>\\"],
+    ] : [
       [chineseUI ? "脚本运行库" : "Script runtime", "mods\\ViceHook.dll"],
       [chineseUI ? "ASI 插件" : "ASI plugins", "mods\\*.asi"],
       [chineseUI ? "Lua 和 Luau 脚本" : "Lua and Luau", "mods\\scripts\\"],
@@ -572,7 +580,8 @@ function renderMods() {
     ]) {
       folders.append(el("dt", null, label), el("dd", null, path));
     }
-    guide.append(folders, el("div", null, chineseUI
+    guide.append(folders);
+    if (!viseBridge) guide.append(el("div", null, chineseUI
       ? "请将 Kerosene.asi 和 Kerosene 文件夹放在一起。请勿复制旧版 compat 文件夹中的 DLL。"
       : "Keep Kerosene.asi beside its Kerosene folder. Leave the old compat DLL in place."));
     d.append(guide);
@@ -584,49 +593,14 @@ function renderMods() {
     actions.append(folder);
     zones[1].push({
       el: folder, act: openFolder, disabled: folder.disabled,
-      help: chineseUI ? "从启动器文件夹进入 mods。" : "From the launcher folder, open mods.",
+      help: chineseUI ? "打开启动器文件夹。" : "Open the launcher folder.",
     });
+    if (viseBridge) { d.append(actions); return; }
     const link = el("button", "btn", chineseUI ? "安装说明与 SDK" : "Setup & SDK");
     const open = () => call("open_vicehook");
     link.onclick = open;
     actions.append(link);
     zones[1].push({ el: link, act: open, help: chineseUI ? "在 GitHub 上查看 ViceHook 安装说明和 SDK。" : "Open the ViceHook setup guide and SDK on GitHub." });
-    d.append(actions);
-  }
-  if (m.id === "custom-radio") {
-    d.append(el("div", "section-title", (chineseUI ? "电台编辑器" : "Station Editor")));
-    const actions = el("div", "actions-row");
-    const editBtn = el("button", "btn primary", (chineseUI ? "编辑电台" : "Edit Radio Stations"));
-    editBtn.disabled = !S.root;
-    const openEditor = async () => {
-      if (!S.root) { toast((chineseUI ? "请先选择你的启动器文件夹（安装标签页）。" : "Pick your launcher folder first (Install tab).")); return; }
-      try {
-        await call("open_radio_editor");
-        toast((chineseUI ? "已打开自定义电台编辑器。" : "Opened Custom Radio Station Editor."), true);
-      } catch { /* toast shown */ }
-    };
-    editBtn.onclick = openEditor;
-    actions.append(editBtn);
-    zones[1].push({
-      el: editBtn,
-      help: (chineseUI ? "打开 Edit-Radio-Stations.cmd，可添加 YouTube 播放列表、本地音乐文件夹，并查看免费 Spotify 的设置方法（无需手动编辑文本）。" : "Opens Edit-Radio-Stations.cmd to add YouTube playlists, Local Music folders, and view Free Spotify setup (no text editing needed)."),
-      act: openEditor,
-      disabled: !S.root,
-    });
-    const dirBtn = el("button", "btn", (chineseUI ? "打开 custom-radios 文件夹" : "Open custom-radios folder"));
-    dirBtn.disabled = !S.root;
-    const openDir = async () => {
-      if (!S.root) { toast((chineseUI ? "请先选择你的启动器文件夹（安装标签页）。" : "Pick your launcher folder first (Install tab).")); return; }
-      await call("open_radio_folder");
-    };
-    dirBtn.onclick = openDir;
-    actions.append(dirBtn);
-    zones[1].push({
-      el: dirBtn,
-      help: (chineseUI ? "在资源管理器中打开你的 custom-radios 文件夹，可放入 MP3/WAV/FLAC 歌曲或编辑 stations.ini。" : "Opens your custom-radios folder in Explorer to drop MP3/WAV/FLAC songs or edit stations.ini."),
-      act: openDir,
-      disabled: !S.root,
-    });
     d.append(actions);
   }
   if (m.id === "vi-body") {
@@ -829,6 +803,7 @@ function renderMods() {
         ["default", (chineseUI ? "默认（全键盘）" : "Default (Full KB)")],
         ["tkl", (chineseUI ? "TKL / 60%（无小键盘）" : "TKL / 60% (No Numpad)")],
         ["vodka_safe", (chineseUI ? "无 F7/F10" : "No F7/F10")],
+        ...(S.vise ? [["vise", "VISE"]] : []),
         ["vodka_tkl", (chineseUI ? "TKL（无 F7/F10）" : "TKL (No F7/F10)")],
       ].forEach(([pid, plbl]) => {
         const pb = el("button", "pill-btn" + (kb.preset === pid ? " active" : ""), plbl);
@@ -875,9 +850,10 @@ function renderMods() {
     } else {
       const padPresetRow = el("div", "launcher-switch");
       [
-        [false, "standard", (chineseUI ? "标准（LB 动作 / RB 移动）" : "Standard (LB Actions / RB Move)")],
-        [true, "swapped", (chineseUI ? "互换（RB 动作 / LB 移动）" : "Swapped (RB Actions / LB Move)")],
-      ].forEach(([swapVal, pid, plbl]) => {
+        ["standard", (chineseUI ? "标准（LB 动作 / RB 移动）" : "Standard (LB Actions / RB Move)")],
+        ["swapped", (chineseUI ? "互换（RB 动作 / LB 移动）" : "Swapped (RB Actions / LB Move)")],
+        ...(S.vise ? [["vise", "VISE"]] : []),
+      ].forEach(([pid, plbl]) => {
         const pb = el("button", "pill-btn" + (kb.pad_preset === pid ? " active" : ""), plbl);
         pb.disabled = !S.root || busy;
         pb.onclick = async () => {
@@ -885,7 +861,7 @@ function renderMods() {
           kbCapMod = null;
           capturingPadAction = null;
           padCapFirstBtn = null;
-          try { S = await call("set_visf_controller_swap", { swap: swapVal }); toast((chineseUI ? `已应用${plbl}手柄绑定。` : `Applied ${plbl} controller binds.`), true); } catch { return; }
+          try { S = await call("set_visf_controller_preset", { preset: pid }); toast((chineseUI ? `已应用${plbl}手柄绑定。` : `Applied ${plbl} controller binds.`), true); } catch { return; }
           render();
         };
         padPresetRow.append(pb);
@@ -970,13 +946,13 @@ function renderInstall() {
   if (S.larp_update) {
     ls.hidden = false;
     if (S.legacy_compiled_exe) {
-      ls.textContent = (chineseUI ? `检测到内置了旧版模组的 larp.exe —— 请点击“安装原版 LARP”（v${S.larp_update.latest}），以便通用模组（如自定义电台）正常加载（会保留模组、自定义电台和存档）。` : `Older compiled-in modded larp.exe detected — click Install Stock LARP (v${S.larp_update.latest}) so Universal mods like Custom Radio load properly (keeps mods, custom radios & saves).`);
+      ls.textContent = (chineseUI ? `检测到内置了旧版模组的 larp.exe —— 请点击“安装原版 LARP”（v${S.larp_update.latest}），以便通用模组正常加载（会保留模组和存档）。` : `Older compiled-in modded larp.exe detected — click Install Stock LARP (v${S.larp_update.latest}) so Universal mods load properly (keeps mods & saves).`);
       ls.className = "state warn";
       ubtn.hidden = false;
       ubtn.textContent = (chineseUI ? `安装原版 v${S.larp_update.latest}` : `Install Stock v${S.larp_update.latest}`);
       ubtn.disabled = busy || S.running || !S.larp_update.asset_name;
     } else if (S.larp_update.available) {
-      ls.textContent = (chineseUI ? `已安装 LARP v${S.larp_update.current} —— 新版本 v${S.larp_update.latest} 已发布（更新 LARP 的同时会保留你的模组、自定义电台和存档）。` : `LARP v${S.larp_update.current} installed — v${S.larp_update.latest} is out (updates LARP while keeping your mods, custom radios & saves).`);
+      ls.textContent = (chineseUI ? `已安装 LARP v${S.larp_update.current} —— 新版本 v${S.larp_update.latest} 已发布（更新 LARP 的同时会保留你的模组和存档）。` : `LARP v${S.larp_update.current} installed — v${S.larp_update.latest} is out (updates LARP while keeping your mods & saves).`);
       ls.className = "state warn";
       ubtn.hidden = false;
       ubtn.textContent = (chineseUI ? `更新到 v${S.larp_update.latest}` : `Update to v${S.larp_update.latest}`);
@@ -1005,13 +981,16 @@ function renderInstall() {
     : "";
   if (!S.root) { st.textContent = (chineseUI ? "请先选择你的启动器文件夹。" : "Pick your launcher folder first."); st.className = "state"; }
   else if (blocked && !S.installed) { st.textContent = localizeMessage(S.launcher.message); st.className = "state bad"; }
-  else if (S.legacy_compiled_exe) { st.textContent = (chineseUI ? "内置旧版模组的 larp.exe 仍在 bin\\ 中 —— 请点击安装/更新（会还原备份），或在步骤 1 中安装原版 LARP，以便自定义电台正常加载。" : "Older compiled-in modded larp.exe is still in bin\\ — click Install/Update (restores backup) or Install Stock LARP in Step 1 so Custom Radio loads."); st.className = "state warn"; btn = (chineseUI ? "更新" : "Update"); }
+  else if (S.legacy_compiled_exe) { st.textContent = (chineseUI ? "内置旧版模组的 larp.exe 仍在 bin\\ 中 —— 请点击安装/更新（会还原备份），或在步骤 1 中安装原版 LARP，以便通用模组正常加载。" : "Older compiled-in modded larp.exe is still in bin\\ — click Install/Update (restores backup) or Install Stock LARP in Step 1 so Universal mods load."); st.className = "state warn"; btn = (chineseUI ? "更新" : "Update"); }
   else if (S.installed && S.up_to_date) { st.textContent = (chineseUI ? `已安装：v${S.installed}${modeLabel}。一切就绪。` : `Installed: v${S.installed}${modeLabel}. You're all set.`); st.className = "state ok"; btn = (chineseUI ? "重新安装" : "Reinstall"); }
   else if (S.installed === "mismatch") { st.textContent = (chineseUI ? "已安装的模组 exe 与此 LARP 版本不匹配。请更新，或安装通用模组支持。" : "Installed mod exe does not match this LARP version. Update or install universal mod support."); st.className = "state warn"; btn = (chineseUI ? "更新" : "Update"); }
   else if (S.installed === "outdated" || S.installed === "custom") { st.textContent = (chineseUI ? `已安装的模组文件已过期${modeLabel}。请更新到 v${S.catalog.version} 以获取全部最新模组和修复。` : `Outdated mod files installed${modeLabel}. Update to v${S.catalog.version} to get all latest mods & fixes.`); st.className = "state warn"; btn = (chineseUI ? "更新" : "Update"); }
   else if (S.installed) { st.textContent = (chineseUI ? `已安装 v${S.installed}${modeLabel}。新版本 v${S.catalog.version} 已发布。` : `v${S.installed}${modeLabel} installed. v${S.catalog.version} is out.`); st.className = "state warn"; btn = (chineseUI ? "更新" : "Update"); }
   else if (S.backup) { st.textContent = (chineseUI ? "未安装：当前的启动器 exe 是原版（或被启动器更新替换过）。" : "Not installed: the launcher exe in place is stock (or changed by a launcher update)."); st.className = "state warn"; }
   else { st.textContent = (chineseUI ? "未安装。" : "Not installed."); st.className = "state"; }
+  if (S.vise) st.textContent += chineseUI
+    ? " 已检测到 VISE。保留其 XInput 文件，6sex 由 LARP 的原生模组加载器启动。"
+    : " VISE keeps XInput. LARP loads 6sex from bin\\mods.";
   $("step2").classList.toggle("done", !!S.installed && !!S.up_to_date);
   $("btn-install").textContent = btn;
   $("btn-install").disabled = !S.root || busy || S.running || blocked;
@@ -1035,7 +1014,7 @@ function renderInstall() {
   $("btn-restore").disabled = !S.backup || busy || S.running;
 
   const steps = [
-    { el: $("step1"), btn: ubtn.hidden ? $("btn-pick") : ubtn, help: ubtn.hidden ? (chineseUI ? "告诉管理器你运行游戏所用的 LARP 文件夹。" : "Show the manager the LARP folder you play from.") : (chineseUI ? "直接从 larpcity/larp 更新 LARP，同时保留模组、launch.ps1/series-x.cmd/options.ini 设置、自定义电台、存档和着色器缓存。" : "Updates LARP directly from larpcity/larp while keeping mods, launch.ps1/series-x.cmd/options.ini settings, custom radios, saves and shader cache intact.") },
+    { el: $("step1"), btn: ubtn.hidden ? $("btn-pick") : ubtn, help: ubtn.hidden ? (chineseUI ? "告诉管理器你运行游戏所用的 LARP 文件夹。" : "Show the manager the LARP folder you play from.") : (chineseUI ? "直接从 larpcity/larp 更新 LARP，同时保留模组、launch.ps1/series-x.cmd/options.ini 设置、存档和着色器缓存。" : "Updates LARP directly from larpcity/larp while keeping mods, launch.ps1/series-x.cmd/options.ini settings, saves and shader cache intact.") },
     { el: $("step2"), btn: $("btn-install"), help: blockedHelp() || (chineseUI ? "将模组支持安装到所选文件夹。" : "Installs mod support in the selected folder.") },
     { el: $("step3"), btn: $("btn-gomods"), help: (chineseUI ? "选择要启用哪些模组。" : "Pick which mods are on.") },
     { el: $("step4"), btn: $("btn-restore"), help: (chineseUI ? "移除模组 DLL，或还原备份的原始启动器文件。" : "Removes mod DLLs or restores backed-up original launcher files.") },
@@ -1586,7 +1565,7 @@ async function updateLarp() {
     : (chineseUI ? `要将 LARP 更新到 v${S.larp_update.latest} 吗？` : `Update LARP to v${S.larp_update.latest}?`);
   const ok = await confirmBox(
     title,
-    (chineseUI ? `会从 github.com/larpcity/larp 下载官方原版 LARP v${S.larp_update.latest} 并就地更新你的文件夹。你的通用模组、mods.ini、自定义电台、存档和着色器缓存都会保持不变。` : `Downloads official stock LARP v${S.larp_update.latest} from github.com/larpcity/larp and updates your folder in place. Your Universal mods, mods.ini, custom radios, saves and shader cache stay untouched.`),
+    (chineseUI ? `会从 github.com/larpcity/larp 下载官方原版 LARP v${S.larp_update.latest} 并就地更新你的文件夹。你的通用模组、mods.ini、存档和着色器缓存都会保持不变。` : `Downloads official stock LARP v${S.larp_update.latest} from github.com/larpcity/larp and updates your folder in place. Your Universal mods, mods.ini, saves and shader cache stay untouched.`),
     S.legacy_compiled_exe ? (chineseUI ? "安装原版 LARP" : "Install Stock LARP") : (chineseUI ? "更新 LARP" : "Update LARP")
   );
   if (!ok) return;
@@ -1594,7 +1573,7 @@ async function updateLarp() {
   progress(true, (chineseUI ? "正在检查 larpcity/larp 的发布版本" : "Checking larpcity/larp releases"), 0, 0);
   try {
     S = await call("update_larp");
-    banner((chineseUI ? `原版 LARP v${S.larp_update ? S.larp_update.current : ""} 已就绪` : `Stock LARP v${S.larp_update ? S.larp_update.current : ""} ready`), (chineseUI ? "你的模组、自定义电台和存档均已保留。" : "Your mods, custom radios and saves were kept."));
+    banner((chineseUI ? `原版 LARP v${S.larp_update ? S.larp_update.current : ""} 已就绪` : `Stock LARP v${S.larp_update ? S.larp_update.current : ""} ready`), (chineseUI ? "你的模组和存档均已保留。" : "Your mods and saves were kept."));
   } catch {
     banner((chineseUI ? "LARP 更新失败" : "LARP update failed"), (chineseUI ? "请查看右侧的提示信息。" : "See the message on the right."), true);
   } finally {

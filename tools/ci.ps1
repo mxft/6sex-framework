@@ -13,7 +13,7 @@ switch ($Group) {
         }
     }
     plugins {
-        foreach ($plugin in 'custom-radio','chainsaw','car-wardrobe','lucia-emotes','salon-plus') {
+        foreach ($plugin in 'car-wardrobe','lucia-emotes','salon-plus') {
             cargo test --locked --lib --manifest-path "mods/$plugin/Cargo.toml"
         }
     }

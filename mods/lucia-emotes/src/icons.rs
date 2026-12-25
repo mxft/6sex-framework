@@ -1,8 +1,7 @@
 //! Custom 128x128 4x4 MSAA RGBA8 Scaleform `RawImage` icons for the Native Emote Wheel.
 //!
 //! Safely chains onto `FindTiledTexture` (`0x04F6_6960`) and `LoadTiledTextureImage` (`0x0403_7A10`)
-//! using disjoint sentinel IDs (`0xBEBE_0002_0000_0001..=0xBEBE_0002_0000_0009`) so `custom_radio.dll`
-//! (`0xBEBE_0001_...`) and all stock icons remain 100% untouched.
+//! using disjoint sentinel IDs (`0xBEBE_0002_0000_0001..=0xBEBE_0002_0000_0009`) to preserve stock icons.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -476,7 +475,7 @@ fn render_icon(kind: IconKind) -> Vec<u8> {
                     acc[3] += s[3];
                 }
             }
-            // Premultiplied RGBA8 (matches Scaleform `RawImage` & `custom_radio/icons.rs`)
+            // Premultiplied RGBA8 (matches Scaleform `RawImage`)
             let r = (acc[0] / 16.0).clamp(0.0, 1.0);
             let g = (acc[1] / 16.0).clamp(0.0, 1.0);
             let b = (acc[2] / 16.0).clamp(0.0, 1.0);

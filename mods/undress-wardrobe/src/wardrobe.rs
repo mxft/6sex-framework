@@ -97,7 +97,7 @@ const HK_BACK_KEPT: u32 = 0xD27D_430A;
 const HK_EXIT_LO: u32 = 0x728E_4B44;
 const HK_EXIT_KEPT: u32 = 0x7D8F_BFBA;
 
-// Custom label hashes (disjoint from undress 0xBEBE_1xxx and radio 0xBEBE_2xxx).
+// Custom label hashes (disjoint from undress 0xBEBE_1xxx).
 const TXT_TAB_MV: u32 = 0xBEBE_3000;
 const TXT_ITEM_BASE: u32 = 0xBEBE_4000;
 
