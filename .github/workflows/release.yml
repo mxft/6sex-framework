@@ -1,0 +1,173 @@
+name: Release 6sex-mods
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      manager: ${{ steps.check.outputs.manager }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require a version tag matching the source
+        id: check
+        shell: python
+        run: |
+          import json, os, re, tomllib
+          from pathlib import Path
+          def version(package):
+              return tomllib.loads(Path(package, "Cargo.toml").read_text())["package"]["version"]
+          v, m = version("payload"), version("manager")
+          if not re.fullmatch(r"\d+\.\d+\.\d+", v) or os.environ["GITHUB_REF"] != "refs/tags/v" + v:
+              raise SystemExit("Run from the tag matching payload/Cargo.toml")
+          if json.loads(Path("manager/tauri.conf.json").read_text())["version"] != m:
+              raise SystemExit("Mod Manager versions disagree")
+          if not Path("PATCH-NOTES.md").read_text().startswith("## 6sex-mods v" + v + "\n"):
+              raise SystemExit("Update PATCH-NOTES.md before tagging")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"version={v}\nmanager={m}", file=out)
+
+  test:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  inputs:
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Verify the release-only gesture audio
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The bootstrap asset is on the first release, initially a draft.
+          gh release download v0.7.87 --repo "$GITHUB_REPOSITORY" -p gesture-audio-v1.zip
+          echo "04774afbaefd84139ad1f474b609a07c4a3058c35438953094d33ff6aaaaafbe  gesture-audio-v1.zip" | sha256sum --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gesture-input
+          path: gesture-audio-v1.zip
+          retention-days: 1
+
+  compile:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [runtime, body, tools]
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup default stable-x86_64-pc-windows-msvc
+      - name: Build Windows binaries
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          switch ('${{ matrix.group }}') {
+            runtime {
+              foreach ($crate in 'loader','payload','mods/custom-radio','mods/chainsaw','mods/car-wardrobe','mods/lucia-emotes','mods/salon-plus') {
+                cargo build --locked --release --manifest-path "$crate/Cargo.toml"
+              }
+            }
+            body {
+              cargo build --locked --release --manifest-path mods/vi-body/Cargo.toml -p vi-body -p preset-installer
+            }
+            tools {
+              foreach ($patcher in 'mandy-areola-patcher','pester-ui-patcher') {
+                cargo build --locked --release --manifest-path "tools/$patcher/Cargo.toml"
+              }
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.group }}
+          path: |
+            target/release/*.dll
+            target/release/*.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    runs-on: windows-latest
+    needs: [version, compile, inputs]
+    timeout-minutes: 60
+    env:
+      SIXSEX_RELEASE_REPO: ${{ github.repository }}
+      SIXSEX_GESTURE_AUDIO: ${{ github.workspace }}/gesture-audio
+      SIXSEX_RELEASE_DIR: ${{ github.workspace }}/dist
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup default stable-x86_64-pc-windows-msvc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: binaries-*
+          merge-multiple: true
+          path: built
+      - uses: actions/download-artifact@v4
+        with:
+          name: gesture-input
+      - name: Package, embed the catalog and test installation
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          MANAGER_VERSION: ${{ needs.version.outputs.manager }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Expand-Archive gesture-audio-v1.zip -DestinationPath $env:SIXSEX_GESTURE_AUDIO
+          Invoke-WebRequest -Uri 'https://github.com/0x000NULL/vicehook/releases/download/v0.33.0/ViceHook-0.33.0-windows-x64.zip' -OutFile vicehook.zip
+          ./tools/package-release.ps1 -Version $env:VERSION -ManagerVersion $env:MANAGER_VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [version, test, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
+      - name: Publish only the tested tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANAGER_VERSION: ${{ needs.version.outputs.manager }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          repo="$GITHUB_REPOSITORY"
+          test "$(gh api "repos/$repo/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          title="6sex-mods $tag (Mod Manager v$MANAGER_VERSION)"
+          awk '/^---[[:space:]]*$/{exit} {print}' dist/PATCH-NOTES.txt > notes.md
+          if ! gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$repo" --draft --verify-tag --title "$title" --notes-file notes.md
+          fi
+          test "$(gh release view "$tag" -R "$repo" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" -R "$repo" dist/* --clobber
+          gh release edit "$tag" -R "$repo" --title "$title" --notes-file notes.md --draft=false --latest

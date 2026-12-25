@@ -1,0 +1,6 @@
+target/
+/mods/intimacy/gesture-audio/
+/dist/
+/vicehook.zip
+/gesture-audio-v1.zip
+/manager/gen/

@@ -1,0 +1,32 @@
+[package]
+name = "sixsex-mods-dll"
+version = "0.7.87"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Universal standalone DLL bundle of released 6sex-mods (Mod Settings, Undress/Character Swap/Wardrobe, Classic Mode, First Person, VISF WIP)"
+
+[lib]
+name = "sixsex_mods"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sixsex-mods = { path = ".." }
+classic-mode = { path = "../mods/classic-mode" }
+first-person = { path = "../mods/first-person" }
+intimacy = { path = "../mods/intimacy" }
+undress-wardrobe = { path = "../mods/undress-wardrobe" }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "ansi"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

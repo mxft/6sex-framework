@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>6sex Mod Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- The sunset behind everything -->
+  <div id="scene" aria-hidden="true">
+    <div class="sky"></div>
+    <div class="sun"></div>
+    <svg class="skyline" id="skyline" viewBox="0 0 1600 300" preserveAspectRatio="none"></svg>
+    <svg class="palms" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice">
+      <defs>
+        <g id="palm">
+          <path d="M0 0 C 6 -90, 18 -190, 52 -300" stroke="#12051f" stroke-width="13" fill="none" stroke-linecap="round"/>
+          <g transform="translate(52 -300)" fill="#12051f">
+            <path d="M0 0 C -40 -30, -95 -25, -140 15 C -95 -5, -45 -5, 0 0 Z"/>
+            <path d="M0 0 C -30 -55, -85 -75, -130 -60 C -80 -55, -35 -35, 0 0 Z"/>
+            <path d="M0 0 C 10 -55, 45 -95, 95 -100 C 55 -80, 25 -45, 0 0 Z"/>
+            <path d="M0 0 C 45 -35, 105 -35, 150 0 C 105 -15, 50 -15, 0 0 Z"/>
+            <path d="M0 0 C 40 5, 95 30, 120 85 C 85 45, 45 20, 0 0 Z"/>
+            <path d="M0 0 C -35 10, -80 45, -95 100 C -70 55, -35 25, 0 0 Z"/>
+            <circle r="9"/>
+          </g>
+        </g>
+      </defs>
+      <use href="#palm" transform="translate(70 640) scale(1.25)"/>
+      <use href="#palm" transform="translate(210 640) scale(0.95) rotate(-4)"/>
+      <use href="#palm" transform="translate(1440 640) scale(-1.15 1.15)"/>
+      <use href="#palm" transform="translate(1540 640) scale(-0.8 0.8) rotate(5)"/>
+    </svg>
+    <div class="shade"></div>
+    <div class="grain"></div>
+  </div>
+
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region>
+      <span class="logo" data-tauri-drag-region>6sex</span>
+      <span class="title" data-tauri-drag-region>MOD MANAGER</span>
+    </div>
+    <div class="win">
+      <button id="ui-language" type="button">简体中文</button>
+      <button id="win-min" title="Minimize" tabindex="-1">&#x2015;</button>
+      <button id="win-close" title="Close" tabindex="-1">&#x2715;</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <span class="bumper">Q</span>
+    <button data-tab="mods">Mods</button>
+    <button data-tab="install">Install</button>
+    <button data-tab="settings">Settings</button>
+    <span class="bumper">E</span>
+    <div class="chip" id="chip"></div>
+  </nav>
+
+  <main>
+    <!-- MODS -->
+    <section class="page" id="page-mods">
+      <div class="notice" id="mods-notice" hidden></div>
+      <div class="columns">
+        <div class="panel list" id="modlist"></div>
+        <div class="panel detail" id="moddetail"></div>
+      </div>
+    </section>
+
+    <!-- INSTALL -->
+    <section class="page" id="page-install">
+      <div class="notice" id="install-notice" hidden></div>
+      <div class="panel steps">
+        <div class="step" id="step1">
+          <div class="num">1</div>
+          <div class="body">
+            <h2>Your launcher folder</h2>
+            <div class="launcher-switch" id="launcher-switch">
+              <button class="pill-btn" id="btn-use-larp">LARP</button>
+            </div>
+            <p class="path" id="root-path">Not picked yet</p>
+            <div class="launcher-detected" id="launcher-detected" hidden></div>
+            <p class="state" id="larp-state" hidden></p>
+            <p class="hint">Pick the <b>LARP</b> (<b>bin\larp.exe</b>) folder. No launcher yet? <button class="link" id="btn-getlarp2">Get LARP</button></p>
+          </div>
+          <div class="step-btns">
+            <button class="btn row-btn" id="btn-update-larp" hidden>Update LARP</button>
+            <button class="btn row-btn" id="btn-pick">Browse</button>
+          </div>
+        </div>
+        <div class="step" id="step2">
+          <div class="num">2</div>
+          <div class="body">
+            <h2>Mod support</h2>
+            <p class="state" id="install-state"></p>
+            <div class="progress" id="progress" hidden><div class="bar" id="bar"></div><span id="progress-text"></span></div>
+            <p class="hint" id="install-hint"></p>
+            <button class="btn" id="btn-getlarp" hidden>Get LARP</button>
+            <button class="link" id="btn-zip" hidden>Manual install (.zip)</button>
+          </div>
+          <button class="btn big row-btn" id="btn-install">Install</button>
+        </div>
+        <div class="step" id="step3">
+          <div class="num">3</div>
+          <div class="body">
+            <h2>Pick your mods</h2>
+            <p class="hint">Switch mods on and off here, or in game: pause menu &rsaquo; <b>Mod Settings</b>.</p>
+          </div>
+          <button class="btn row-btn" id="btn-gomods">Go to mods</button>
+        </div>
+        <div class="step danger" id="step4">
+          <div class="num">&#x21ba;</div>
+          <div class="body">
+            <h2>Remove mod support</h2>
+            <p class="hint">Removes installed mod DLLs (or restores backed-up launcher files). Your mod choices in mods.ini and custom-radios stay untouched.</p>
+          </div>
+          <button class="btn row-btn" id="btn-restore">Restore</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <div class="columns">
+        <div class="panel list" id="settings-list"></div>
+        <div class="panel detail" id="settings-detail"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="helpbar" id="help"></div>
+
+  <footer>
+    <div class="hints" id="hints"></div>
+    <button class="play" id="btn-play"><span>Play</span></button>
+  </footer>
+
+  <div class="banner" id="banner" hidden>
+    <div class="b-title" id="banner-title"></div>
+    <div class="b-sub" id="banner-sub"></div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <div class="modal" id="modal" hidden>
+    <div class="box">
+      <h3 id="modal-title"></h3>
+      <p id="modal-text"></p>
+      <div class="actions">
+        <button class="btn" id="modal-no">Cancel</button>
+        <button class="btn primary" id="modal-yes">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="language.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

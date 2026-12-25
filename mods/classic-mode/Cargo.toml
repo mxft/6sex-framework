@@ -1,0 +1,18 @@
+[package]
+name = "classic-mode"
+version = "0.2.3"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Classic Mode gameplay mod: free combat, steal any car (vanilla break-in), kill essential characters, kill mission allies, free karma & positive/max relationship/reputation reset"
+
+[dependencies]
+sixsex-mods = { path = "../.." }
+tracing = "0.1"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Kernel",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+] }

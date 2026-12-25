@@ -1,0 +1,435 @@
+{
+  "version": "0.7.87",
+  "base": "LARP (Universal)",
+  "package": null,
+  "previous": [],
+  "mods": [
+    {
+      "id": "mod-settings",
+      "name": "Mod Settings",
+      "version": "0.2.3",
+      "tag": "MENU",
+      "always_on": true,
+      "description": "A Mod Settings entry in the pause menu (ESC), directly below Settings. Most settings apply while you play. Whatever you pick here or in game is saved to mods.ini.",
+      "switches": []
+    },
+    {
+      "id": "vicehook",
+      "name": "ViceHook",
+      "version": "0.33.0",
+      "tag": "SCRIPTS",
+      "always_on": true,
+      "description": "Community script runtime for ASI plugins and Lua and Luau scripts. Install trusted mods only. Restart the game after changing files.",
+      "switches": []
+    },
+    {
+      "id": "custom-radio",
+      "name": "Custom Radio & Free Spotify",
+      "version": "0.2.6+issue85",
+      "tag": "AUDIO",
+      "always_on": false,
+      "description": "Adds native Spotify, YouTube, and Local Music stations straight into the game's Radio Wheel, a native Radio app on Jason's smartphone (full-screen player with album art, progress bar & native A/D-Pad/R3/B prompts, compatible with VISF Pester & Fappages), AND physical world radio sets (house/gym radios within 25 m with distance fade & native Y volume). Features dedicated custom icon tiles, native station names, headphones mode on foot (toggleable via phone app or RB + D-Pad Down), native help text notifications for track changes & volume (toggleable for on foot and in vehicles), 12 in-game languages matching the game's language setting, live framed Spotify album art, car radio switch detection, stock-matched car volume, and automatic ducking during phone calls and cutscenes. Radio Wheel: LT/RT Skip, R3 Volume, X Pause — or anytime with RB + D-Pad Right/Left/Down/R3.",
+      "switches": [
+        {
+          "key": "custom_radio.on",
+          "label": "Custom Radio & Free Spotify",
+          "help": "Adds your Spotify, YouTube, and local music stations to the in-game Radio Wheel. Click Edit Radio Stations below to manage your playlists.",
+          "needs": null,
+          "default_on": true
+        }
+      ]
+    },
+    {
+      "id": "undress-wardrobe",
+      "name": "Undress, Character Swap & Wardrobe",
+      "version": "1.0.5",
+      "tag": "WARDROBE",
+      "always_on": false,
+      "description": "Adds a dedicated CLOTHES tab to the loadout wheel (WEAPONS | ITEMS | CLOTHES — cycle with RB/Q, toggle Top, Bra/Pasties, Bottoms, Underwear, Shoes, and Accessories live with A/Cross/Enter or D-pad Down; works in both Hold and Hold & Release loadout modes), lets Lucia play as herself, Mandy, or Vicki under Pause Menu > Mod Settings > Undress (preserving each character's own body shape, skin, nipples/areolas, and exact skin-tone-matched genitals for Lucia, Mandy, and Vicki), includes a 1-click Mandy Skin & Areola Texture Patch below (with automatic backup & restore), and adds a 'Mandy and Vicki' mix-and-match tab with 33 outfits & pieces to Lucia/Mandy/Vicki's safehouse wardrobe. Select a fully worn Mandy and Vicki outfit or individual piece again to take it off without deleting saved combinations.",
+      "switches": [
+        {
+          "key": "undress.on",
+          "label": "Undress Wheel (CLOTHES tab)",
+          "help": "Adds a CLOTHES tab to the loadout wheel (LB / Tab, cycle with RB / Q; works in both Hold and Hold & Release loadout modes) to take off or put back individual clothing pieces live with A / Cross / Enter.",
+          "needs": null,
+          "default_on": true
+        },
+        {
+          "key": "wardrobe.mv_tab",
+          "label": "Mandy & Vicki Wardrobe Tab",
+          "help": "Adds a 'Mandy and Vicki' mix-and-match tab (33 outfits & pieces) to Lucia/Mandy/Vicki's safehouse wardrobe. Select a worn outfit or piece again to unequip it.",
+          "needs": null,
+          "default_on": true
+        }
+      ]
+    },
+    {
+      "id": "car-wardrobe",
+      "name": "Car Trunk Wardrobe",
+      "version": "1.0.0",
+      "tag": "WARDROBE",
+      "always_on": false,
+      "description": "Stand behind your Personal Vehicle OR the last vehicle you drove to get a native 3D floating 'Wardrobe' button prompt (works on Keyboard/Mouse, Xbox, and DualSense). Pressing it instantly opens the game's real Safehouse Wardrobe right at the back of your car — with background catalog pre-warming so it opens immediately with zero wait, full savegame persistence, camera, color swatches, VI CBBE Body Studio + Naked Wardrobe support, and the Mandy & Vicki tab for both Jason and Lucia.",
+      "switches": [
+        {
+          "key": "car_wardrobe.enabled",
+          "label": "Car Trunk Wardrobe",
+          "help": "Show a native 3D Wardrobe prompt at the back of your Personal Vehicle or last-driven car to open the game's Safehouse Wardrobe.",
+          "needs": null,
+          "default_on": true
+        }
+      ]
+    },
+    {
+      "id": "lucia-emotes",
+      "name": "Lucia Emotes",
+      "version": "0.1.2",
+      "tag": "EMOTES",
+      "always_on": false,
+      "description": "Adds a native 4th EMOTES tab straight into the loadout radial wheel (WEAPONS | ITEMS | EMOTES | CLOTHES via RB / Q) for Lucia and female character swaps (Mandy, Vicki, etc. — automatically hides on Jason). Includes 71 native anim.rpf twerk, seductive dance, strip & tease, floor/lounge, and flirt/model clips, 12 starter custom solo .panim poses (plus drop-in mods/lucia_emotes/poses/ support), 8 custom 128x128 radial wheel icons, 5 native FaceEngine facial moods, and native bottom-right CUiPrompt controls (Y/E Next Variant, X/R Facial Mood, B/V Stop).",
+      "switches": [
+        {
+          "key": "lucia_emotes.enabled",
+          "label": "Enable Lucia Emotes Tab",
+          "help": "Adds a native EMOTES tab to the loadout wheel (WEAPONS | ITEMS | EMOTES | CLOTHES via Q / RB) for Lucia and female character swaps.",
+          "needs": null,
+          "default_on": true
+        },
+        {
+          "key": "lucia_emotes.expressions",
+          "label": "Enable Facial Expressions",
+          "help": "Layers seductive native FaceEngine expressions (Flirty Smile, Lip Bite, Kissy Face, Sultry Gaze) while performing emotes.",
+          "needs": "lucia_emotes.enabled",
+          "default_on": true
+        },
+        {
+          "key": "lucia_emotes.move_to_cancel",
+          "label": "Move to Cancel Emote",
+          "help": "Automatically blends out of any active emote or pose when you press WASD or push the left stick.",
+          "needs": "lucia_emotes.enabled",
+          "default_on": true
+        },
+        {
+          "key": "lucia_emotes.panim_jiggle",
+          "label": "Custom .panim Breast & Butt Jiggle",
+          "help": "Enables live spring-damper breast and buttock physics during Custom .panim solo poses.",
+          "needs": "lucia_emotes.enabled",
+          "default_on": true
+        }
+      ]
+    },
+    {
+      "id": "classic-mode",
+      "name": "Classic Mode",
+      "version": "0.2.3",
+      "tag": "GAMEPLAY",
+      "always_on": false,
+      "description": "Play it the old-school way. Guns work everywhere, steal any car (including neighborhood and locked cars) using vanilla the Xbox title break-in/minigame mechanics with full police alerts, nobody is protected by the story, your choices don't cost reputation, and you can reset bad Lucia/general reputation & relationship back to positive/max live in Pause Menu > Mod Settings > Classic Mode.",
+      "switches": [
+        {
+          "key": "classic_mode.free_combat",
+          "label": "Free combat",
+          "help": "Guns work everywhere: no-weapon areas, calm zones and protected targets no longer stop you.",
+          "needs": null
+        },
+        {
+          "key": "classic_mode.steal_any_car",
+          "label": "Steal any car",
+          "help": "Steal any vehicle using vanilla the Xbox title break-in/minigame mechanics, including neighborhood and locked cars (also active with Free combat).",
+          "needs": null
+        },
+        {
+          "key": "classic_mode.kill_essential",
+          "label": "Kill essential characters",
+          "help": "With Free combat: the other protagonist, companions and story characters can be hurt and killed.",
+          "needs": "classic_mode.free_combat"
+        },
+        {
+          "key": "classic_mode.kill_allies",
+          "label": "Kill mission allies",
+          "help": "With Free combat: allies on your side in a mission can be targeted too.",
+          "needs": "classic_mode.free_combat"
+        },
+        {
+          "key": "classic_mode.free_karma",
+          "label": "Free karma",
+          "help": "No negative reputation or relationship changes from what you do.",
+          "needs": null
+        },
+        {
+          "key": "classic_mode.reset_karma_positive",
+          "label": "Reset karma & relationship to positive max",
+          "help": "Maxes Jason & Lucia's relationship (100/100) and resets all reputation/temperament stats to positive max when your save loads (or toggle live in Pause Menu > Mod Settings > Classic Mode).",
+          "needs": null
+        }
+      ]
+    },
+    {
+      "id": "first-person",
+      "name": "First Person",
+      "version": "0.1.1",
+      "tag": "CAMERA",
+      "always_on": false,
+      "description": "A first-person camera, on foot and in vehicles, as camera view 4 of the game's own camera selector. Hold D-pad down + X (keyboard: hold Z or Down arrow + Space) to change camera, or press F4. It stays on while you aim, shoot and get in or out of vehicles.",
+      "switches": [
+        {
+          "key": "first_person.enabled",
+          "label": "First person view",
+          "help": "Adds first person as camera view 4, on foot and in vehicles: hold D-pad down + X to change camera, or F4.",
+          "needs": null
+        }
+      ]
+    },
+    {
+      "id": "chainsaw",
+      "name": "Chainsaw Weapon (WIP)",
+      "version": "0.1.6",
+      "tag": "SCRIPTS",
+      "always_on": false,
+      "description": "WORK IN PROGRESS (WIP) — Adds a native playable gas Chainsaw weapon to the game's Weapon Wheel (Melee wedge, coexisting alongside your Hunting Knife with a custom 256×256 icon and \"Chainsaw\" label). Features authentic Vice City 2-stroke pull-start, idle, and rev audio, two-handed procedural arm IK with pull-start crank, stationary swing combo, forward thrust (hold R2 / RT / LMB), wide horizontal crowd sweep (hold L2+R2 / LT+RT / RMB+LMB), crouch stance support, full PlayStation DualSense support (analog R2/L2, adaptive triggers, and 48 kHz USB HD haptic feedback), and native in-game gore/dismemberment, arterial blood spray, vehicle sparks, and controller rumble. Configure slot, wedge, audio volume, DualSense HD Haptics, Adaptive Triggers, or Equip Now anytime under Pause Menu > Mod Settings > Chainsaw. WIP note: minor pinching on one arm is still being refined for a follow-up update.",
+      "switches": [
+        {
+          "key": "chainsaw.on",
+          "label": "Chainsaw Weapon",
+          "help": "Enables the playable gas Chainsaw on the native Weapon Wheel (hold R2 / RT / LMB to rev & saw; L2+R2 / LT+RT / RMB+LMB for wide horizontal sweep).",
+          "needs": null,
+          "default_on": true
+        },
+        {
+          "key": "chainsaw.auto_grant",
+          "label": "Auto-Grant to Weapon Wheel",
+          "help": "Automatically adds the Chainsaw to your Weapon Wheel Melee wedge when loading into freeroam.",
+          "needs": "chainsaw.on",
+          "default_on": true
+        },
+        {
+          "key": "chainsaw.vfx",
+          "label": "Blood & Spark VFX",
+          "help": "Triggers native in-game blood spray, wound decals, vehicle metal sparks, and 2-stroke exhaust smoke.",
+          "needs": "chainsaw.on",
+          "default_on": true
+        },
+        {
+          "key": "chainsaw.rumble",
+          "label": "Controller Rumble",
+          "help": "Triggers native controller vibration when revving and sawing through targets.",
+          "needs": "chainsaw.on",
+          "default_on": true
+        },
+        {
+          "key": "chainsaw.ds_triggers",
+          "label": "DualSense Adaptive Triggers",
+          "help": "Drives L2/R2 adaptive trigger resistance and throttle/cutting vibration on PlayStation DualSense controllers.",
+          "needs": "chainsaw.on",
+          "default_on": true
+        }
+      ]
+    },
+    {
+      "id": "salon-plus",
+      "name": "Salon Plus — Retain Hairstyles & Makeup + All Styles at Every Salon",
+      "version": "0.1.5",
+      "tag": "WARDROBE",
+      "always_on": false,
+      "description": "Standalone universal plugin (mods/salon_plus.dll) that retains your salon and Body Studio hairstyles, hair colors, facial hair, and makeup after sleeping, showering, freshening up, or using 'Get Dressed', and unlocks all hairstyles, hair colors, makeup, and facial hair styles offered across the map at every salon, hair salon, and barbershop.",
+      "switches": [
+        {
+          "key": "salon_plus.retain",
+          "label": "Retain Salon Hair & Makeup",
+          "help": "Automatically retain and reapply your hairstyle, hair color, facial hair, and makeup after sleeping, showering, freshening up, or getting dressed.",
+          "needs": null,
+          "default_on": true
+        },
+        {
+          "key": "salon_plus.all_salons",
+          "label": "All Styles at Every Salon",
+          "help": "Unlocks all same-gender hairstyles, hair colors, makeup, and facial hair styles at every salon, hair salon, and barbershop.",
+          "needs": null,
+          "default_on": true
+        }
+      ]
+    },
+    {
+      "id": "vi-body",
+      "name": "VI CBBE — Body Studio, OBody NPC Switcher & Naked Wardrobe",
+      "version": "1.5.5",
+      "tag": "BODY",
+      "always_on": false,
+      "description": "Turn off Jason Body Presets to keep his in-game muscle level while Lucia uses a custom preset. Body Studio groups the controls into nine categories, including Character Swap. Mix compatible faces, hair, and body options with live previews. Includes separate face and body presets, makeup, piercings and grills, tattoos, body details, VI OBody, grooming and accessory persistence, starter presets, and VI-Body-Preset-Installer.exe. Use the Mandy Areola Patch below for the matching Mandy textures.",
+      "switches": [
+        {
+          "key": "vi_body.enabled",
+          "label": "VI CBBE Body Studio & Naked Wardrobe",
+          "help": "Enables the native Wardrobe BODY STUDIO tab, OUTFITS -> Naked option, VI OBody NPC switcher, and per-character auto-load body presets.",
+          "needs": null,
+          "default_on": true
+        },
+        {
+          "key": "vi_body.jason_body",
+          "label": "Jason Body Presets",
+          "help": "Turn off to keep Jason's in-game physique and muscle level. His saved preset stays selected and face edits still apply.",
+          "needs": "vi_body.enabled",
+          "default_on": true
+        },
+        {
+          "key": "vi_body.npcs",
+          "label": "Apply Presets to World & VISF NPCs",
+          "help": "Also applies assigned gender-matched presets onto matching world, cutscene, and VISF NPCs (Mandy, Vicky, Lucia, Jason).",
+          "needs": "vi_body.enabled",
+          "default_on": true
+        },
+        {
+          "key": "vi_body.obody.on",
+          "label": "VI OBody Real-Time NPC Switcher (O / LB+Down)",
+          "help": "Stare at any female NPC and press O (keyboard) or LB + D-Pad Down (controller) to open the game's native floating CBBE preset list window live in free-roam.",
+          "needs": "vi_body.enabled",
+          "default_on": true
+        },
+        {
+          "key": "vi_body.obody.autodist",
+          "label": "VI OBody World Auto-Distribution (Female NPCs)",
+          "help": "Optional OBody NG style random CBBE preset distribution across spawned ambient female street & club NPCs.",
+          "needs": "vi_body.enabled",
+          "default_on": false
+        }
+      ]
+    },
+    {
+      "id": "intimacy",
+      "name": "VISF — VI Sex Framework (WIP)",
+      "version": "0.1.41",
+      "tag": "SCRIPTS",
+      "always_on": false,
+      "description": "WORK IN PROGRESS (WIP) — Native pair and trio animation framework for an Xbox title supporting BOTH playable protagonists (Jason & Lucia — including Jason <-> Lucia mutual intimacy & Character-Swapped Mandy & Vicki). v0.1.41 fixes a bug that could leave Lucia stuck holding an invisible phone after closing it, with or without using Siren. v0.1.40 adds Siren to Lucia's phone in free roam. Book one of 10 female dancers or invite one of 50 women on a free date. Confirm the message in WhatUp! to arrange a meetup. v0.1.39 adds 16 positions in Foot Play - Balance, Table and Together. Use Next Pack during a compatible scene. v0.1.38 adds 18 positions for Jason with two women. Choose Trio and use Next Stage to cycle through all 23 positions. v0.1.37 adds optional NPC approaches in free roam for Lucia and in clubs for Jason. Enable Ambient NPC Propositions under Intimacy. v0.1.36 improves alignment in all six Lucia trio positions and adjusts her reach for different guest builds. Invite two compatible guests across phone apps, then use Spend Time or F8 to choose Pair, Trio or Cancel on clear ground or at a bed. Hold F9 or LB + Y for 0.4 seconds to open the outfit menu. Press C or LB + right-stick click during a scene for matched climax animations and body effects. Update Mods includes the textures and animations. Choose Soft, Normal or Wild in Pause > Mod Settings > Intimacy > Vocal Intensity. Normal is the default. Wild adds new reactions earlier and more often. Look around and zoom in both POVs and close-up. Positions change faster and keep your chosen speed for the scene. Includes new flirt conversations, Y Hotel room detection, quicker notifications and optional Free Scene Movement (off by default). The optional Jason & Lucia Prompts switch controls Spend Time and partner prompts near furniture, walls and cars, including inside parked vehicles. Enable Strangers on Jason's phone to keep up to 31 contacts from street and club flirts, including their outfits and local game-window portraits. Message them through WhatUp! for another meetup. Also included in v0.1.23 (standalone v0.1.21-wip): (1) Dedicated SFM First-Person POV Pack (sfm_pov_pack — 7 first-person positions: Doggy POV, Kneeling Blowjob POV, Mating Press POV, Cowgirl Ride POV, Reverse Cowgirl POV, Prone Bone POV, Standing Rear POV) alongside 24 third-person packs (196 total positions across 25 packs), with scoped auto-POV camera & automatic upper-body/chest-hair hide/restore that activates ONLY inside first-person packs and immediately restores 3rd-person Orbit + upper body on exit. (2) Whole-Pack Skipping Hotkeys: jump whole animation packs mid-scene via Backslash/Insert (Next Pack) & Delete (Prev Pack) on keyboard or LB+X / L1+Square (Next) & LB+A / L1+Cross (Prev) on controller. Also includes Lucia Reversed Escort/Stripper Incall App & Apartment Pole/Floor/Lap-Dance Shows with 3D Cash Tips, DualSense Support & Thrust-Impact Haptics, Native Jack of Hearts Strip Club Job, Jason <-> Lucia Mutual Intimacy, Club & Street Flirting ('Rizz'), Pester v2 (50 Unique Women + 50 AI Portraits), Lucia Street Escort & Street Twerk (T / LB + D-Pad Down), Playable Lucia Support, Jason's Mandy (Pipework + Bootycall), 10 female Fappages escorts, Real Crib Furniture across 15 safehouses, Public Walls, Parked Car Sex & Open Pickup Truck Beds, and customizable KB+M & controller keybinds. WARNING: Having other mods enabled alongside VISF may potentially cause bugs or conflicts — if you hit issues, try disabling other mods while using VISF. 1-CLICK PATCHERS BELOW: Apply Pester & Fappages UI Patch + Apply Mandy Areola Patch.",
+      "switches": [
+        {
+          "key": "intimacy.enabled",
+          "label": "VISF — Intimacy Framework (WIP)",
+          "help": "Master toggle for VISF (off by default). WARNING: Running other mods simultaneously may be buggy — disable other mods if you encounter issues.",
+          "needs": null,
+          "default_on": false
+        },
+        {
+          "key": "intimacy.mandy_sink",
+          "label": "Mandy Sink Mission Hook (Pipework)",
+          "help": "Offer a native choice to stay with Mandy after fixing her sink in Pipework (COM_KBOS_NEIGHB).",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.mandy_bootycall",
+          "label": "Mandy Phone Contact (Bootycall)",
+          "help": "Adds Mandy to Jason's native Contacts & WhatUp! apps after Pipework so you can text her anytime in free-roam (car pickup or crib walk-up; native prompt keys for KB+M & controller).",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.free_scene_movement",
+          "label": "Free Scene Movement",
+          "help": "Allow whole-scene movement through walls, furniture and floors. Use Reset Position to return. Off by default.",
+          "needs": "intimacy.enabled",
+          "default_on": false
+        },
+        {
+          "key": "intimacy.partner_prompts",
+          "label": "Jason & Lucia Prompts",
+          "help": "Show Spend Time, furniture, wall and car prompts between Jason and Lucia. Turning this off keeps Send Home, manual shortcuts and other contacts available.",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.strangers",
+          "label": "Strangers (Jason's Phone)",
+          "help": "Save contacts after Jason flirts. Takes one portrait from the game window only. Stored on this PC. Turn off to hide the app and stop saving.",
+          "needs": "intimacy.enabled",
+          "default_on": false
+        },
+        {
+          "key": "intimacy.ambient_propositions",
+          "label": "Ambient NPC Propositions",
+          "help": "In free roam, men can approach Lucia in clubs or on the street. Women can approach Jason in clubs.",
+          "needs": "intimacy.enabled",
+          "default_on": false
+        },
+        {
+          "key": "intimacy.strip_club_job",
+          "label": "Strip Club Job (Lucia)",
+          "help": "Clock in at Jack of Hearts, Delights Cabaret or NINE1NINE. Return to Floor keeps your shift active. Clock Out ends it.",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.club_happy_ending",
+          "label": "Strip Club VIP Happy Ending (Jason)",
+          "help": "Hold X on Xbox or B on the keyboard to accept a private dance offer. At Jack of Hearts, spend down to $250. At Delights and NINE1NINE, four tips make the offer free. Reads small areas of the game HUD locally.",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.spank",
+          "label": "VIP Spanking",
+          "help": "Tap the Spank prompt during a private dance. At Jack of Hearts, hold for the VIP offer instead.",
+          "needs": "intimacy.club_happy_ending",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.spank_voice",
+          "label": "Spanking Voice Reactions",
+          "help": "Let the dancer react in her own voice, at most once every three seconds.",
+          "needs": "intimacy.spank",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.spank_marks",
+          "label": "Spanking Handprints",
+          "help": "Show handprints that build up with repeated contact and fade over 45 seconds. Requires VI Body.",
+          "needs": "intimacy.spank",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.auto_undress",
+          "label": "Auto Undress Actors (Mandy Skin-Tone Body)",
+          "help": "Automatically strips actors for scenes, equips Mandy's skin-tone-matched vagina & nipples, and restores original outfits on exit.",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.erect_pose",
+          "label": "Male Genital Rig Posing",
+          "help": "Poses Jason's embedded genital rig during active scenes (Numpad 1/3 adjusts angle live).",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.breast_physics",
+          "label": "Breast Jiggle Physics",
+          "help": "Real-time 3D spring-damper physics on female breast bones.",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.butt_physics",
+          "label": "Booty Jiggle Physics",
+          "help": "Real-time 3D spring-damper physics on female butt & pelvis bones.",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.scene_camera",
+          "label": "Scene Orbit & POV Camera",
+          "help": "Allows F6 / LB+RB to cycle Free Orbit, Jason POV, Mandy POV, and Close-Up camera angles during scenes.",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        },
+        {
+          "key": "intimacy.scene_toasts",
+          "label": "Scene Status Notifications",
+          "help": "Shows on-screen popups when starting a scene or switching stage, camera/POV, speed, or outfit (turn OFF for a clean HUD).",
+          "needs": "intimacy.enabled",
+          "default_on": true
+        }
+      ]
+    }
+  ],
+  "builds": []
+}

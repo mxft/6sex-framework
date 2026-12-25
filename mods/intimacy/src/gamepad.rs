@@ -1,0 +1,483 @@
+//! Zero-dependency XInput controller polling via `xinput1_4.dll` (fallback `xinput1_3.dll` / `xinput9_1_0.dll`).
+//!
+//! Uses `LoadLibraryA` + `GetProcAddress` directly from `kernel32` so no Cargo.lock or import changes are needed.
+
+use std::sync::OnceLock;
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct XInputGamepad {
+    pub buttons: u16,
+    pub left_trigger: u8,
+    pub right_trigger: u8,
+    pub thumb_lx: i16,
+    pub thumb_ly: i16,
+    pub thumb_rx: i16,
+    pub thumb_ry: i16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct XInputState {
+    packet_number: u32,
+    gamepad: XInputGamepad,
+}
+
+pub const BTN_DPAD_UP: u32 = 0x0001;
+pub const BTN_DPAD_DOWN: u32 = 0x0002;
+pub const BTN_DPAD_LEFT: u32 = 0x0004;
+pub const BTN_DPAD_RIGHT: u32 = 0x0008;
+pub const BTN_START: u32 = 0x0010;
+pub const BTN_BACK: u32 = 0x0020;
+pub const BTN_LTHUMB: u32 = 0x0040;
+pub const BTN_RTHUMB: u32 = 0x0080;
+pub const BTN_LB: u32 = 0x0100;
+pub const BTN_RB: u32 = 0x0200;
+pub const BTN_A: u32 = 0x1000;
+pub const BTN_B: u32 = 0x2000;
+pub const BTN_X: u32 = 0x4000;
+pub const BTN_Y: u32 = 0x8000;
+/// Virtual digital bits for analog triggers (above XInput's 16-bit `wButtons` range).
+pub const BTN_LT: u32 = 0x0001_0000;
+pub const BTN_RT: u32 = 0x0002_0000;
+
+type XInputGetStateFn = unsafe extern "system" fn(u32, *mut XInputState) -> u32;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn LoadLibraryA(name: *const u8) -> *mut std::ffi::c_void;
+    fn GetProcAddress(module: *mut std::ffi::c_void, proc: *const u8) -> *const std::ffi::c_void;
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+struct Motors {
+    left: u16,
+    right: u16,
+}
+
+type XInputSetStateFn = unsafe extern "system" fn(u32, *const Motors) -> u32;
+
+struct XInput {
+    get: XInputGetStateFn,
+    set: Option<XInputSetStateFn>,
+}
+
+static XINPUT_FN: OnceLock<Option<XInput>> = OnceLock::new();
+
+fn xinput() -> Option<&'static XInput> {
+    XINPUT_FN.get_or_init(|| {
+        for dll in [b"xinput1_4.dll\0".as_slice(), b"xinput1_3.dll\0", b"xinput9_1_0.dll\0"] {
+            unsafe {
+                let h = LoadLibraryA(dll.as_ptr());
+                if !h.is_null() {
+                    let p = GetProcAddress(h, b"XInputGetState\0".as_ptr());
+                    if !p.is_null() {
+                        let set = GetProcAddress(h, b"XInputSetState\0".as_ptr());
+                        return Some(XInput {
+                            get: std::mem::transmute::<*const std::ffi::c_void, XInputGetStateFn>(p),
+                            set: (!set.is_null()).then(|| std::mem::transmute::<*const std::ffi::c_void, XInputSetStateFn>(set)),
+                        });
+                    }
+                }
+            }
+        }
+        None
+    }).as_ref()
+}
+
+impl Motors {
+    fn impact(intensity: u8) -> Self {
+        let right = u16::from(intensity) * 257;
+        Self { left: right / 2, right }
+    }
+}
+
+fn drive_impact(
+    motors: Motors,
+    deadline: std::time::Instant,
+    mut send: impl FnMut(&Motors) -> u32,
+) -> (u32, u32, Option<u32>) {
+    use std::time::{Duration, Instant};
+    let mut writes = 0;
+    let mut status = 0;
+    // The game can submit idle motor values on the next frame. Renew only
+    // inside this contact window, even if the script pump pauses.
+    while Instant::now() < deadline {
+        status = send(&motors);
+        if status != 0 {
+            break;
+        }
+        writes += 1;
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        std::thread::sleep(remaining.min(Duration::from_millis(12)));
+    }
+    let stop = (writes > 0).then(|| send(&Motors::default()));
+    (writes, status, stop)
+}
+
+pub(crate) fn impact_rumble(slot: u32, intensity: u8, duration: std::time::Duration) -> bool {
+    if slot >= 4 || intensity == 0 || duration.is_zero() {
+        return false;
+    }
+    let Some(set) = xinput().and_then(|api| api.set) else {
+        return false;
+    };
+    let deadline = std::time::Instant::now() + duration;
+    std::thread::Builder::new()
+        .name("visf-impact".into())
+        .spawn(move || {
+            let motors = Motors::impact(intensity);
+            let (writes, status, stop) = drive_impact(motors, deadline, |value| unsafe {
+                set(slot, value)
+            });
+            tracing::info!(
+                "intimacy[spank] rumble xinput slot={slot} intensity={intensity} writes={writes} status={status} stop={stop:?}"
+            );
+        })
+        .is_ok()
+}
+
+#[inline]
+fn stick_reach_sq(x: i16, y: i16) -> i64 {
+    let xi = x as i64;
+    let yi = y as i64;
+    xi * xi + yi * yi
+}
+
+/// Merges two live controller states (e.g. an idle virtual XInput slot plus a live HID DualSense
+/// via `ioPad`) so neither shadows the other.
+pub(crate) fn merge_gamepads(a: XInputGamepad, b: XInputGamepad) -> XInputGamepad {
+    let (thumb_lx, thumb_ly) =
+        if stick_reach_sq(b.thumb_lx, b.thumb_ly) > stick_reach_sq(a.thumb_lx, a.thumb_ly) {
+            (b.thumb_lx, b.thumb_ly)
+        } else {
+            (a.thumb_lx, a.thumb_ly)
+        };
+    let (thumb_rx, thumb_ry) =
+        if stick_reach_sq(b.thumb_rx, b.thumb_ry) > stick_reach_sq(a.thumb_rx, a.thumb_ry) {
+            (b.thumb_rx, b.thumb_ry)
+        } else {
+            (a.thumb_rx, a.thumb_ry)
+        };
+    XInputGamepad {
+        buttons: a.buttons | b.buttons,
+        left_trigger: a.left_trigger.max(b.left_trigger),
+        right_trigger: a.right_trigger.max(b.right_trigger),
+        thumb_lx,
+        thumb_ly,
+        thumb_rx,
+        thumb_ry,
+    }
+}
+
+pub struct PadState {
+    prev_mask: u32,
+    cur_mask: u32,
+    cur: XInputGamepad,
+    xinput_buttons: [u16; 4],
+    connected: bool,
+}
+
+impl PadState {
+    pub const fn new() -> Self {
+        Self {
+            prev_mask: 0,
+            cur_mask: 0,
+            cur: XInputGamepad {
+                buttons: 0,
+                left_trigger: 0,
+                right_trigger: 0,
+                thumb_lx: 0,
+                thumb_ly: 0,
+                thumb_rx: 0,
+                thumb_ry: 0,
+            },
+            xinput_buttons: [0; 4],
+            connected: false,
+        }
+    }
+
+    #[inline]
+    fn compute_mask(gp: &XInputGamepad) -> u32 {
+        let mut m = gp.buttons as u32;
+        if gp.left_trigger > 90 {
+            m |= BTN_LT;
+        }
+        if gp.right_trigger > 90 {
+            m |= BTN_RT;
+        }
+        m
+    }
+
+    /// Polls XInput controllers `0..4` and merges the title's live `ioPad` (DualSense / DualShock
+    /// over HID) unless `suppress_iopad` is active for foreground KB+M play.
+    pub fn poll(&mut self, suppress_iopad: bool, foreground: bool) {
+        self.prev_mask = self.cur_mask;
+        let mut merged: Option<XInputGamepad> = None;
+        self.xinput_buttons.fill(0);
+        if let Some(api) = xinput() {
+            for idx in 0..4u32 {
+                let mut st = XInputState::default();
+                let err = unsafe { (api.get)(idx, &mut st) };
+                if err == 0 {
+                    self.xinput_buttons[idx as usize] = st.gamepad.buttons;
+                    merged = Some(match merged {
+                        Some(cur) => merge_gamepads(cur, st.gamepad),
+                        None => st.gamepad,
+                    });
+                }
+            }
+        }
+        if suppress_iopad {
+            crate::dualsense::drain_latched_edges();
+        } else if let Some(ds_gp) = crate::dualsense::read_iopad_gamepad(foreground) {
+            merged = Some(match merged {
+                Some(cur) => merge_gamepads(cur, ds_gp),
+                None => ds_gp,
+            });
+        }
+        if let Some(gp) = merged {
+            self.cur = gp;
+            self.cur_mask = Self::compute_mask(&gp);
+            self.connected = true;
+            return;
+        }
+        self.connected = false;
+        self.cur = XInputGamepad::default();
+        self.cur_mask = 0;
+    }
+
+    pub(crate) fn xinput_slot(&self, button: u32) -> Option<u32> {
+        let mut matches = self.xinput_buttons.iter().enumerate()
+            .filter(|(_, buttons)| u32::from(**buttons) & button != 0);
+        let (slot, _) = matches.next()?;
+        matches.next().is_none().then_some(slot as u32)
+    }
+
+    #[inline]
+    pub fn connected(&self) -> bool {
+        self.connected
+    }
+
+    #[inline]
+    pub fn held(&self, mask: u32) -> bool {
+        self.connected && mask != 0 && (self.cur_mask & mask) == mask
+    }
+
+    #[inline]
+    pub fn any_held(&self, mask: u32) -> bool {
+        self.connected && mask != 0 && (self.cur_mask & mask) != 0
+    }
+
+    #[inline]
+    pub fn prev_any_held(&self, mask: u32) -> bool {
+        self.connected && mask != 0 && (self.prev_mask & mask) != 0
+    }
+
+    #[inline]
+    pub fn any_button_held(&self) -> bool {
+        self.connected && self.cur_mask != 0
+    }
+
+    #[inline]
+    pub fn prev_any_button_held(&self) -> bool {
+        self.connected && self.prev_mask != 0
+    }
+
+    /// True if any controller button, trigger, or thumbstick (past deadzone) is actively driven.
+    #[inline]
+    pub fn any_input_active(&self) -> bool {
+        self.connected
+            && (self.cur_mask != 0
+                || self.cur.thumb_lx.unsigned_abs() > 7500
+                || self.cur.thumb_ly.unsigned_abs() > 7500
+                || self.cur.thumb_rx.unsigned_abs() > 7500
+                || self.cur.thumb_ry.unsigned_abs() > 7500
+                || self.cur.left_trigger > 30
+                || self.cur.right_trigger > 30)
+    }
+
+    /// True on the frame `btn` transitions up -> down with neither `LB` nor `RB` held.
+    #[inline]
+    pub fn pressed(&self, btn: u32) -> bool {
+        self.bind_pressed_ex(0, btn, BTN_LB | BTN_RB)
+    }
+
+    /// True on the frame the full `(modifier | btn)` combo transitions into the held state
+    /// (works whether `modifier` or `btn` lands first, and re-fires cleanly when tapping `btn`
+    /// while keeping `modifier` held). For singular binds (`modifier == 0`), excludes `LB | RB`.
+    #[allow(dead_code)]
+    #[inline]
+    pub fn bind_pressed(&self, modifier: u32, btn: u32) -> bool {
+        self.bind_pressed_ex(modifier, btn, BTN_LB | BTN_RB)
+    }
+
+    /// Like `bind_pressed`, but uses a caller-supplied `exclude_mods` bitmask for singular binds
+    /// (`modifier == 0`) so ANY active combo modifier (`LB`, `RB`, `LT`, `RT`, `L3`, `R3`, etc.)
+    /// prevents a colliding singular bind from double-firing while keeping singular binds 100%
+    /// active whenever none of those modifiers are held.
+    #[inline]
+    pub fn bind_pressed_ex(&self, modifier: u32, btn: u32, exclude_mods: u32) -> bool {
+        if !self.connected || btn == 0 {
+            return false;
+        }
+        if modifier != 0 {
+            let both = modifier | btn;
+            (self.cur_mask & both) == both && (self.prev_mask & both) != both
+        } else {
+            let exclude = exclude_mods & !btn;
+            (self.cur_mask & exclude) == 0
+                && (self.cur_mask & btn) == btn
+                && (self.prev_mask & btn) == 0
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_masks(prev_mask: u32, cur_mask: u32) -> Self {
+        Self {
+            prev_mask,
+            cur_mask,
+            cur: XInputGamepad::default(),
+            xinput_buttons: [0; 4],
+            connected: true,
+        }
+    }
+
+    /// Normalized Left Stick `(x, y)` in `[-1, 1]` with radial deadzone `0.22`.
+    pub fn left_stick(&self) -> (f32, f32) {
+        if !self.connected {
+            return (0.0, 0.0);
+        }
+        let mut x = (self.cur.thumb_lx as f32 / 32767.0).clamp(-1.0, 1.0);
+        let mut y = (self.cur.thumb_ly as f32 / 32767.0).clamp(-1.0, 1.0);
+        if x.abs() < 0.22 {
+            x = 0.0;
+        }
+        if y.abs() < 0.22 {
+            y = 0.0;
+        }
+        (x, y)
+    }
+
+    /// Normalized Right Stick `(x, y)` in `[-1, 1]` with radial deadzone `0.22`.
+    pub fn right_stick(&self) -> (f32, f32) {
+        if !self.connected {
+            return (0.0, 0.0);
+        }
+        let mut x = (self.cur.thumb_rx as f32 / 32767.0).clamp(-1.0, 1.0);
+        let mut y = (self.cur.thumb_ry as f32 / 32767.0).clamp(-1.0, 1.0);
+        if x.abs() < 0.22 {
+            x = 0.0;
+        }
+        if y.abs() < 0.22 {
+            y = 0.0;
+        }
+        (x, y)
+    }
+
+    /// Normalized `(LT, RT)` in `[0, 1]` with trigger deadzone `30/255`.
+    pub fn triggers(&self) -> (f32, f32) {
+        if !self.connected {
+            return (0.0, 0.0);
+        }
+        let lt = if self.cur.left_trigger > 30 {
+            (self.cur.left_trigger - 30) as f32 / 225.0
+        } else {
+            0.0
+        };
+        let rt = if self.cur.right_trigger > 30 {
+            (self.cur.right_trigger - 30) as f32 / 225.0
+        } else {
+            0.0
+        };
+        (lt, rt)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(prev_mask: u32, cur_mask: u32) -> PadState {
+        PadState {
+            prev_mask,
+            cur_mask,
+            cur: XInputGamepad::default(),
+            xinput_buttons: [0; 4],
+            connected: true,
+        }
+    }
+
+    #[test]
+    fn merged_input_only_identifies_one_physical_xinput_source() {
+        let mut pad = state(0, BTN_X);
+        assert_eq!(pad.xinput_slot(BTN_X), None);
+        pad.xinput_buttons = [BTN_B as u16, 0, (BTN_X | BTN_A) as u16, 0];
+        assert_eq!(pad.xinput_slot(BTN_X), Some(2));
+        pad.xinput_buttons[3] = BTN_X as u16;
+        assert_eq!(pad.xinput_slot(BTN_X), None);
+    }
+
+    #[test]
+    fn impact_bounds_and_disabled_input() {
+        use std::time::Duration;
+        assert_eq!(std::mem::size_of::<Motors>(), 4);
+        assert_eq!(Motors::impact(0), Motors::default());
+        assert_eq!(Motors::impact(255), Motors { left: 32767, right: 65535 });
+        assert!(!impact_rumble(0, 0, Duration::from_millis(110)));
+        assert!(!impact_rumble(4, 255, Duration::from_millis(110)));
+        assert!(!impact_rumble(0, 255, Duration::ZERO));
+    }
+
+    #[test]
+    fn impact_stops_only_a_started_pulse() {
+        use std::time::{Duration, Instant};
+        let motors = Motors::impact(180);
+        let mut trace = Vec::new();
+        let result = drive_impact(motors, Instant::now() + Duration::from_millis(40), |v| {
+            trace.push(*v);
+            0
+        });
+        assert_eq!(result.2, Some(0));
+        assert_eq!(trace.pop(), Some(Motors::default()));
+        assert!(!trace.is_empty() && trace.iter().all(|v| *v == motors));
+        assert_eq!(drive_impact(motors, Instant::now(), |_| unreachable!()), (0, 0, None));
+        let error = drive_impact(motors, Instant::now() + Duration::from_secs(1), |_| 1167);
+        assert_eq!(error, (0, 1167, None));
+    }
+
+    #[test]
+    fn combo_and_singular_binds_coexist_cleanly_for_any_modifier() {
+        // Combo LT+X: bare X or bare LT never fire; LT+X fires on rising edge.
+        assert!(!state(0, BTN_X).bind_pressed_ex(BTN_LT, BTN_X, BTN_LT));
+        assert!(!state(0, BTN_LT).bind_pressed_ex(BTN_LT, BTN_X, BTN_LT));
+        assert!(state(BTN_LT, BTN_LT | BTN_X).bind_pressed_ex(BTN_LT, BTN_X, BTN_LT));
+        assert!(!state(BTN_LT | BTN_X, BTN_LT | BTN_X).bind_pressed_ex(BTN_LT, BTN_X, BTN_LT));
+        // Singular Y with exclude_mods = BTN_LT: bare Y fires cleanly, LT+Y does NOT fire singular Y.
+        assert!(state(0, BTN_Y).bind_pressed_ex(0, BTN_Y, BTN_LT));
+        assert!(!state(BTN_LT, BTN_LT | BTN_Y).bind_pressed_ex(0, BTN_Y, BTN_LT));
+        // Singular LB still works even when BTN_LB is in exclude_mods.
+        assert!(state(0, BTN_LB).bind_pressed_ex(0, BTN_LB, BTN_LB | BTN_RB));
+    }
+
+    #[test]
+    fn merge_gamepads_combines_idle_xinput_with_active_iopad() {
+        let idle_xinput = XInputGamepad::default();
+        let dualsense = XInputGamepad {
+            buttons: BTN_A as u16,
+            left_trigger: 180,
+            right_trigger: 240,
+            thumb_lx: -12000,
+            thumb_ly: 25000,
+            thumb_rx: 9000,
+            thumb_ry: -4000,
+        };
+        let combined = merge_gamepads(idle_xinput, dualsense);
+        assert_eq!(combined.buttons, BTN_A as u16);
+        assert_eq!(combined.left_trigger, 180);
+        assert_eq!(combined.right_trigger, 240);
+        assert_eq!((combined.thumb_lx, combined.thumb_ly), (-12000, 25000));
+        assert_eq!((combined.thumb_rx, combined.thumb_ry), (9000, -4000));
+    }
+}

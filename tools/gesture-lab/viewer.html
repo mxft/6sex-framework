@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gesture Lab · Motion preview</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --amber: #ffb35e;
+        --cyan: #6fdfce;
+        --line: #ffffff1a;
+        --sub: #9cacc1;
+        --panel: #121922;
+        --mono: "Cascadia Mono", Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        background: #0d121a;
+        color: #edf2fa;
+        font:
+          14px "Segoe UI",
+          system-ui,
+          sans-serif;
+        display: flex;
+        height: 100dvh;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      header,
+      footer,
+      .row,
+      .views {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header {
+        height: 68px;
+        padding: 0 3vw;
+        background: #10161e;
+        border-bottom: 1px solid var(--line);
+        z-index: 1;
+      }
+      .logo {
+        color: var(--amber);
+        width: 32px;
+        height: 32px;
+      }
+      h1 {
+        font-size: 20px;
+        letter-spacing: -0.7px;
+        font-weight: 650;
+        margin: 0;
+      }
+      .sub {
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .space {
+        flex: 1;
+      }
+      select,
+      button {
+        background: #1b2532;
+        color: inherit;
+        font: inherit;
+        border: 1px solid #ffffff1a;
+        border-radius: 8px;
+        cursor: pointer;
+        height: 36px;
+        padding: 0 13px;
+      }
+      button:hover,
+      select:hover {
+        background: #2c3948;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--amber);
+      }
+      button.active {
+        background: #344359;
+        color: #fff;
+      }
+      .sep {
+        height: 21px;
+        width: 1px;
+        background: var(--line);
+        margin: 0 7px;
+      }
+      main {
+        position: relative;
+        min-height: 0;
+        flex: 1;
+        isolation: isolate;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 50% 40%, #293748, #131c29 58%, #0d141e 95%);
+      }
+      #stage {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        inset: 0;
+        touch-action: none;
+        cursor: grab;
+      }
+      #stage:active {
+        cursor: grabbing;
+      }
+      .hud {
+        position: absolute;
+        top: 6%;
+        left: 3%;
+        pointer-events: none;
+      }
+      .small,
+      dt {
+        font-size: 11px;
+        letter-spacing: 1.55px;
+        color: var(--sub);
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      #stageName {
+        margin: 5px 0 23px;
+        font-size: clamp(23px, 2.1vw, 36px);
+        font-weight: 550;
+        letter-spacing: -1px;
+      }
+      #stageId {
+        color: var(--amber);
+      }
+      dl {
+        margin: 0;
+        display: grid;
+        gap: 18px;
+      }
+      dt {
+        letter-spacing: 0.55px;
+        text-transform: none;
+        font-size: 13px;
+        font-weight: 400;
+      }
+      dd {
+        font: 500 23px var(--mono);
+        letter-spacing: -0.6px;
+        margin: 2px 0 0;
+      }
+      dd small {
+        font-size: 14px;
+        color: var(--sub);
+      }
+      .views {
+        position: absolute;
+        right: 3%;
+        top: 6%;
+        flex-direction: column;
+        align-items: end;
+        gap: 15px;
+      }
+      .group {
+        background: #111821;
+        border: 1px solid var(--line);
+        padding: 3px;
+        display: inline-flex;
+        gap: 2px;
+        border-radius: 9px;
+      }
+      .group button {
+        border: 0;
+        height: 29px;
+        font-size: 13px;
+        background: transparent;
+        color: var(--sub);
+        padding: 0 12px;
+        border-radius: 6px;
+      }
+      .group button.active,
+      .group button:hover {
+        background: #2a3849;
+        color: #fff;
+      }
+      label {
+        color: #c3cedb;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      input {
+        accent-color: var(--amber);
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        cursor: pointer;
+      }
+      #guide {
+        position: absolute;
+        bottom: 15px;
+        left: 3%;
+        color: #96a9bc;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      #source {
+        position: absolute;
+        bottom: 15px;
+        right: 3%;
+        color: var(--sub);
+        font-size: 12px;
+      }
+      #source:before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        display: inline-block;
+        background: var(--cyan);
+        border-radius: 50%;
+        margin: 0 7px 2px 0;
+      }
+      section {
+        padding: 18px 3% 19px;
+        background: #10161e;
+        border-top: 1px solid var(--line);
+      }
+      #play,
+      #reset {
+        display: grid;
+        place-items: center;
+      }
+      #play {
+        background: var(--amber);
+        color: #281c14;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        padding: 0;
+      }
+      #play:hover {
+        background: #ffc580;
+      }
+      #play svg {
+        width: 18px;
+        height: 18px;
+        fill: currentColor;
+      }
+      #reset {
+        border: none;
+        background: none;
+        font: 24px "Segoe UI Symbol";
+        padding: 0 6px;
+      }
+      #time {
+        font: 16px var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      #time span {
+        color: var(--sub);
+      }
+      #meter {
+        position: relative;
+        touch-action: none;
+        height: 74px;
+        margin-top: 12px;
+      }
+      #graph {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #scrub {
+        appearance: none;
+        display: block;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        cursor: ew-resize;
+      }
+      #scrub::-webkit-slider-thumb {
+        appearance: none;
+        background: transparent;
+        width: 1px;
+        height: 74px;
+      }
+      #scrub::-moz-range-thumb {
+        background: transparent;
+        border: 0;
+        width: 1px;
+        height: 74px;
+      }
+      .legend {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        font-size: 12px;
+        color: #c1cedd;
+      }
+      .legend span:before {
+        display: inline-block;
+        content: "";
+        height: 3px;
+        width: 17px;
+        border-radius: 3px;
+        background: var(--amber);
+        margin: 0 7px 3px 0;
+      }
+      .legend span:nth-child(2):before {
+        background: var(--cyan);
+      }
+      #failure {
+        position: absolute;
+        left: 25%;
+        right: 25%;
+        top: 45%;
+        text-align: center;
+        line-height: 1.5;
+      }
+      @media (max-width: 850px) {
+        .wide,
+        .legend,
+        #guide {
+          display: none;
+        }
+        .group button {
+          padding: 0 9px;
+        }
+        .row,
+        footer,
+        header {
+          gap: 7px;
+        }
+        .hud {
+          top: 4%;
+        }
+        .views {
+          top: 4%;
+        }
+        dd {
+          font-size: 18px;
+        }
+        dt {
+          font-size: 11px;
+        }
+        dl {
+          gap: 11px;
+        }
+      }
+      @media (max-width: 600px) {
+        header {
+          height: 55px;
+        }
+        .views .group {
+          flex-direction: column;
+        }
+        .views {
+          gap: 9px;
+        }
+        .views label {
+          font-size: 11px;
+        }
+        section {
+          padding: 10px 3%;
+        }
+        #meter {
+          height: 58px;
+        }
+        .group button {
+          font-size: 12px;
+          padding: 0 6px;
+        }
+        #source {
+          font-size: 11px;
+        }
+        #time {
+          font-size: 12px;
+        }
+        #reset {
+          display: none;
+        }
+        .small {
+          font-size: 10px;
+        }
+        #stageName {
+          font-size: 20px;
+        }
+        dl {
+          margin-top: 0;
+        }
+        h1 {
+          font-size: 17px;
+        }
+        #play {
+          height: 32px;
+          width: 32px;
+        }
+      }
+      @media (max-height: 630px) {
+        header {
+          height: 48px;
+        }
+        section {
+          padding: 8px 3%;
+        }
+        #meter {
+          height: 55px;
+          margin-top: 4px;
+        }
+        dl {
+          gap: 6px;
+        }
+        dd {
+          font-size: 16px;
+        }
+        #stageName {
+          margin-bottom: 10px;
+        }
+        #source,
+        #guide {
+          bottom: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg
+        viewBox="0 0 36 36"
+        class="logo"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3.3"
+        stroke-linecap="round"
+      >
+        <path d="M3 25C10 25 12 7 21 7s6 18 12 18M6 30C15 30 18 15 21 15s3 15 10 15" />
+        <circle cx="6" cy="10" r="3" fill="currentColor" stroke="none" />
+      </svg>
+      <h1>Gesture Lab</h1>
+      <div class="sep wide"></div>
+      <span class="sub wide">Seated strike &nbsp; / &nbsp; Right arm</span>
+      <div class="space"></div>
+      <span class="small wide">Scenario</span
+      ><select id="clips" aria-label="Scenario"></select>
+    </header>
+    <main>
+      <canvas id="stage" aria-label="Orbitable 3D motion preview"></canvas>
+      <div class="hud">
+        <div id="stageId" class="small"></div>
+        <div id="stageName"></div>
+        <dl>
+          <div>
+            <dt>Palm speed</dt>
+            <dd id="speed"></dd>
+          </div>
+          <div>
+            <dt>Shoulder travel</dt>
+            <dd id="travel"></dd>
+          </div>
+          <div>
+            <dt>Target gap</dt>
+            <dd id="miss"></dd>
+          </div>
+        </dl>
+      </div>
+      <div class="views">
+        <div class="group" id="angles">
+          <button class="active">Orbit</button><button>Side</button><button>Front</button><button>Top</button>
+        </div>
+        <label><input type="checkbox" id="showTrail" checked />Palm path</label>
+        <label><input type="checkbox" id="showBones" />Skeleton</label>
+        <label><input type="checkbox" id="showTarget" checked />Target</label>
+      </div>
+      <div id="guide">
+        Drag to orbit &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Space to pause &nbsp; · &nbsp; ← → to
+        step
+      </div>
+      <div id="source"></div>
+      <div id="failure" hidden></div>
+    </main>
+    <section>
+      <footer>
+        <button id="play" aria-label="Pause" title="Play or pause (Space)"></button
+        ><button id="reset" title="Restart" aria-label="Restart">↺</button>
+        <div id="time"></div>
+        <div class="space"></div>
+        <div class="legend"><span>Palm speed</span><span>Contact window</span></div>
+        <div class="space"></div>
+        <div id="rates" class="group">
+          <button>0.1×</button><button>0.25×</button><button class="active">0.5×</button><button>1×</button>
+        </div>
+        <label class="wide"><input id="loop" type="checkbox" checked />Loop</label>
+      </footer>
+      <div id="meter">
+        <canvas id="graph"></canvas
+        ><input
+          id="scrub"
+          aria-label="Playback position in milliseconds"
+          type="range"
+          min="0"
+          step="1"
+          value="0"
+        />
+      </div>
+    </section>
+    <script>
+      /*__THREE__*/
+    </script>
+    <script>
+      /*__RIG__*/
+    </script>
+    <script>
+      "use strict";
+      const data = /*__DATA__*/;
+      const $ = (id) => document.getElementById(id);
+      window.addEventListener("error", (e) => {
+        $("failure").hidden = false;
+        $("failure").textContent = e.message;
+      });
+      const T = THREE,
+        V = T.Vector3,
+        canvas = $("stage"),
+        scene = new T.Scene(),
+        camera = new T.PerspectiveCamera(33, 1, 0.02, 20);
+      const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = T.PCFSoftShadowMap;
+      scene.add(new T.HemisphereLight(0xe4efff, 0x89766c, 1.35));
+      function sun(color, power, x, y, z) {
+        const light = new T.DirectionalLight(color, power);
+        light.position.set(x, y, z);
+        scene.add(light);
+        return light;
+      }
+      const key = sun(0xffefd9, 2.05, 2, 4, -2);
+      key.castShadow = true;
+      key.shadow.mapSize.set(1024, 1024);
+      Object.assign(key.shadow.camera, { left: -1.35, right: 1.35, top: 1.5, bottom: -1.5, near: 1, far: 8 });
+      key.shadow.camera.updateProjectionMatrix();
+      key.shadow.normalBias = 0.003;
+      key.shadow.bias = -0.0002;
+      sun(0x99ccff, 2.5, -1, 1, 2);
+      sun(0xcbe0ff, 0.75, -2, 0.6, -1);
+      const floor = new T.Mesh(new T.PlaneGeometry(10, 10), new T.ShadowMaterial({ opacity: 0.34 }));
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      const grid = new T.GridHelper(6, 30, 0x547089, 0x3e536b);
+      grid.position.y = -0.002;
+      grid.material.transparent = true;
+      grid.material.opacity = 0.29;
+      scene.add(grid);
+      const rig = createRig(scene);
+      let az, el, zoom, drag;
+      const cameras = [
+        [1.99, 0.23, 1],
+        [1.571, 0.08, 1.03],
+        [Math.PI, 0.1, 1],
+        [Math.PI, 1.558, 1.18],
+      ];
+      function activate(group, index) {
+        [...$(group).children].forEach((b, i) => {
+          b.classList.toggle("active", i === index);
+          b.setAttribute("aria-pressed", i === index);
+        });
+      }
+      function orbit() {
+        const target = new V(0.085, 0.66, -0.099);
+        const dist = Math.max(2.82, 2.52 / camera.aspect) / zoom;
+        camera.position.setFromSphericalCoords(dist, Math.PI / 2 - el, az).add(target);
+        camera.lookAt(target);
+      }
+      function preset(i) {
+        [az, el, zoom] = cameras[i];
+        activate("angles", i);
+        orbit();
+      }
+      [...$("angles").children].forEach((b, i) => (b.onclick = () => preset(i)));
+      preset(0);
+      canvas.onpointerdown = (e) => {
+        drag = [e.clientX, e.clientY];
+        canvas.setPointerCapture(e.pointerId);
+      };
+      canvas.onlostpointercapture = () => (drag = null);
+      canvas.onpointermove = (e) => {
+        if (!drag) return;
+        az -= (e.clientX - drag[0]) * 0.009;
+        el = T.MathUtils.clamp(el + (e.clientY - drag[1]) * 0.007, -0.15, 1.56);
+        drag = [e.clientX, e.clientY];
+        activate("angles", 0);
+        orbit();
+      };
+      canvas.onwheel = (e) => {
+        e.preventDefault();
+        zoom = T.MathUtils.clamp(zoom * Math.exp(-e.deltaY * 0.001), 0.58, 2.8);
+        orbit();
+      };
+      function line(color, opacity, through = false) {
+        const mat = new T.LineBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          depthTest: !through,
+          depthWrite: false,
+        });
+        const obj = new T.Line(new T.BufferGeometry(), mat);
+        scene.add(obj);
+        return obj;
+      }
+      const trail = line(0xffbe6c, 0.38),
+        played = line(0xffb05a, 1, true);
+      const target = new T.Group();
+      scene.add(target);
+      function disc(outer, inner, opacity) {
+        const m = new T.Mesh(
+          new T.RingGeometry(inner, outer, 72),
+          new T.MeshBasicMaterial({
+            color: 0x68efd7,
+            transparent: true,
+            opacity,
+            side: T.DoubleSide,
+            depthWrite: false,
+          }),
+        );
+        target.add(m);
+        return m;
+      }
+      const pad = disc(0.108, 0, 0.115);
+      disc(0.11, 0.107, 0.95);
+      disc(0.08, 0.079, 0.55);
+      disc(0.015, 0, 0.8);
+      const paths = [
+        [1, 2],
+        [0, 4, 5, 7, 8],
+        [6, 9, 10, 11, 12, 15],
+        [12, 13, 14, 12],
+      ];
+      const bones = paths.map((path) => {
+        const l = line(0xcff8ff, 0.92, true);
+        l.geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(path.length * 3), 3));
+        l.frustumCulled = false;
+        return l;
+      });
+      const joints = [0, 4, 5, 7, 8, 9, 10, 11, 12, 15].map((i) => {
+        const j = new T.Mesh(
+          new T.SphereGeometry(0.01, 12, 10),
+          new T.MeshBasicMaterial({ color: 0xd9ffff, depthTest: false, transparent: true }),
+        );
+        scene.add(j);
+        j.renderOrder = 3;
+        return [i, j];
+      });
+      const { lift } = data;
+      const phases = ["Windup", "Strike", "Contact", "Rebound", "Settle"];
+      let impact, release, rebound, boundaries;
+      const graph = $("graph"),
+        ctx = graph.getContext("2d");
+      const points = Array.from({ length: 18 }, () => new V());
+      let frames,
+        speeds,
+        time = 0,
+        playing = true,
+        rate = 0.5,
+        start,
+        finish,
+        total;
+      function choose(i) {
+        const clip = data.clips[i];
+        impact = data.impact + clip.delay;
+        release = data.release + clip.delay;
+        rebound = data.rebound + clip.delay;
+        boundaries = [0, lift, impact, release, rebound, data.end + clip.delay];
+        $("source").textContent =
+          clip.name === "Recorded take"
+            ? "Recorded joint inputs · Re-solved"
+            : "Reconstructed pose · Rust solver";
+        frames = clip.frames.map((row) => ({
+          ms: row[0],
+          p: points.map((_, j) => new V().fromArray(row, 1 + j * 3)),
+        }));
+        start = frames[0].ms;
+        finish = frames.at(-1).ms;
+        total = finish - start;
+        $("scrub").min = start;
+        $("scrub").max = finish;
+        speeds = frames.map((f, i) => {
+          const a = frames[Math.max(0, i - 1)],
+            b = frames[Math.min(frames.length - 1, i + 1)];
+          return (a.p[15].distanceTo(b.p[15]) * 1000) / (b.ms - a.ms);
+        });
+        for (const l of [trail, played]) {
+          l.geometry.dispose();
+          l.geometry = new T.BufferGeometry().setFromPoints(frames.map((f) => f.p[15]));
+        }
+        time = start;
+      }
+      data.clips.forEach((clip, i) => $("clips").add(new Option(clip.name, i)));
+      $("clips").onchange = (e) => choose(+e.target.value);
+      choose(0);
+      function resize() {
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight;
+        if (!w || !h) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        orbit();
+        graph.width = Math.round(graph.clientWidth * devicePixelRatio);
+        graph.height = Math.round(graph.clientHeight * devicePixelRatio);
+        ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      }
+      new ResizeObserver(resize).observe(canvas);
+      resize();
+      function chart(ms, phase) {
+        const w = graph.clientWidth,
+          h = graph.clientHeight,
+          base = h - 21,
+          scale = (base - 7) / Math.max(...speeds, 0.1);
+        const x = (m) => ((m - start) / total) * w;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "#1b2532";
+        ctx.fillRect(0, 0, w, base);
+        ctx.fillStyle = "#67e4d32d";
+        ctx.fillRect(x(impact), 0, x(release) - x(impact), base);
+        ctx.beginPath();
+        ctx.moveTo(0, base);
+        frames.forEach((f, i) => ctx.lineTo(x(f.ms), base - speeds[i] * scale));
+        ctx.strokeStyle = "#ffb360";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.lineTo(w, base);
+        ctx.closePath();
+        ctx.fillStyle = "#ffb3601c";
+        ctx.fill();
+        ctx.font = "12px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        phases.forEach((name, i) => {
+          const a = x(boundaries[i]),
+            b = x(boundaries[i + 1]);
+          ctx.fillStyle = i === 2 ? "#7ce4d0" : "#ffffff32";
+          ctx.fillRect(a, 0, 1, base);
+          ctx.fillStyle = i === phase ? "#ffffff" : i === 2 ? "#7ce4d0" : "#9aabc1";
+          if (b - a > ctx.measureText(name).width - 5) ctx.fillText(name, (a + b) * 0.5, h - 3);
+        });
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(x(ms) - 0.8, 0, 1.6, base + 3);
+        ctx.beginPath();
+        ctx.arc(x(ms), base, 4, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      let stamp = performance.now();
+      function setPlaying(v) {
+        playing = v;
+        stamp = performance.now();
+        $("play").innerHTML =
+          '<svg viewBox="0 0 20 20"><path d="' +
+          (playing ? "M4 3h4v14H4z M12 3h4v14h-4z" : "M5 2l13 8-13 8z") +
+          '"/></svg>';
+        $("play").setAttribute("aria-label", v ? "Pause" : "Play");
+      }
+      function toggle() {
+        if (!playing && time >= finish) time = start;
+        setPlaying(!playing);
+      }
+      $("play").onclick = toggle;
+      $("reset").onclick = () => {
+        time = start;
+        setPlaying(true);
+      };
+      $("scrub").oninput = (e) => {
+        time = +e.target.value;
+        setPlaying(false);
+      };
+      [...$("rates").children].forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            rate = parseFloat(b.textContent);
+            activate("rates", i);
+          }),
+      );
+      window.onkeydown = (e) => {
+        if (e.target.tagName === "SELECT") return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          toggle();
+        }
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          setPlaying(false);
+          time =
+            e.key === "ArrowRight"
+              ? (frames.find((f) => f.ms > time)?.ms ?? finish)
+              : (frames.findLast((f) => f.ms < time)?.ms ?? start);
+        }
+      };
+      function stat(key, val, unit) {
+        const node = $(key);
+        if (node.dataset.val !== val) {
+          node.dataset.val = val;
+          node.innerHTML = val + " <small>" + unit + "</small>";
+        }
+      }
+      function draw(now) {
+        if (playing) {
+          time += Math.min(160, now - stamp) * rate;
+          if (time >= finish && !$("loop").checked) {
+            time = finish;
+            setPlaying(false);
+          }
+          if (time >= finish + 145) time = start;
+        }
+        stamp = now;
+        const ms = Math.min(finish, time);
+        const key = [
+          ms,
+          az,
+          el,
+          zoom,
+          canvas.width,
+          canvas.height,
+          $("clips").value,
+          $("showTrail").checked,
+          $("showTarget").checked,
+          $("showBones").checked,
+        ].join("|");
+        if (draw.last === key) {
+          requestAnimationFrame(draw);
+          return;
+        }
+        draw.last = key;
+        let i = 0;
+        while (i < frames.length - 2 && frames[i + 1].ms <= ms) i++;
+        const a = frames[i],
+          b = frames[i + 1],
+          u = (ms - a.ms) / (b.ms - a.ms);
+        points.forEach((v, j) => v.lerpVectors(a.p[j], b.p[j], u));
+        rig(points);
+        trail.visible = played.visible = $("showTrail").checked;
+        played.geometry.setDrawRange(0, i + 2);
+        target.visible = $("showTarget").checked;
+        target.position.copy(points[16]).addScaledVector(points[17], -0.018);
+        target.quaternion.setFromUnitVectors(new V(0, 0, 1), points[17].normalize());
+        pad.material.opacity = ms >= impact && ms <= release ? 0.42 : 0.115;
+        const sticks = $("showBones").checked;
+        bones.forEach((l, j) => {
+          l.visible = sticks;
+          if (sticks) {
+            const pos = l.geometry.attributes.position;
+            paths[j].forEach((k, n) => pos.setXYZ(n, points[k].x, points[k].y, points[k].z));
+            pos.needsUpdate = true;
+          }
+        });
+        for (const [j, obj] of joints) {
+          obj.visible = sticks;
+          if (sticks) obj.position.copy(points[j]);
+        }
+        const phase =
+          ms <= release && ms >= impact ? 2 : ms < lift ? 0 : ms < impact ? 1 : ms < rebound ? 3 : 4;
+        $("stageId").textContent = "Phase 0" + (phase + 1) + " / 05";
+        $("stageName").textContent = phases[phase];
+        stat("speed", T.MathUtils.lerp(speeds[i], speeds[i + 1], u).toFixed(2), "m/s");
+        stat("travel", (points[10].distanceTo(frames[0].p[10]) * 100).toFixed(1), "cm");
+        stat("miss", (points[15].distanceTo(points[16]) * 100).toFixed(1), "cm");
+        $("scrub").value = ms;
+        $("time").innerHTML = String(Math.round(ms)).padStart(3, "0") + " <span>/ " + finish + " ms</span>";
+        chart(ms, phase);
+        renderer.render(scene, camera);
+        requestAnimationFrame(draw);
+      }
+      setPlaying(true);
+      requestAnimationFrame(draw);
+    </script>
+  </body>
+</html>

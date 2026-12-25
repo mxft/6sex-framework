@@ -1,0 +1,155 @@
+name: Check new issues for missing logs
+
+'on':
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: unsupported-integrations-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  moderate:
+    if: vars.CLOSE_ISSUES_WITHOUT_LOGS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check for missing log files
+        shell: python3 -I {0}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          import http.client
+          import itertools
+          import json
+          import os
+          import re
+
+          # Read untrusted text only as JSON data. Never interpolate it into the script.
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as stream:
+              event = json.load(stream)
+          repo = os.environ["GITHUB_REPOSITORY"]
+          issue = event.get("issue") or {}
+          if (event["action"] != "opened" or event["repository"]["full_name"] != repo
+                  or "pull_request" in issue or "pull_request" in event):
+              raise SystemExit(0)
+
+          # Check only GitHub upload links. Never fetch a URL supplied by a reporter.
+          upload = re.compile(
+              rf'(?:^|[\s(<])https://github\.com/(?:user-attachments|{re.escape(repo)})/files/'
+              r'[0-9]+/[^\s/?#<>]+\.(?:log|txt|zip)(?=$|[\s)>?#])',
+              re.IGNORECASE,
+          )
+
+          def has_log(item):
+              return upload.search(item.get("body") or "") is not None
+
+          def needs_logs(report):
+              # Err on the side of leaving issues open for a maintainer to review.
+              if has_log(report):
+                  return False
+              labels = {label["name"].lower() for label in report.get("labels", [])}
+              if labels & {"enhancement", "feature request", "question"}:
+                  return False
+              title = report.get("title") or ""
+              body = report.get("body") or ""
+              text = (title + "\n" + body).lower().replace("’", "'")
+              text = re.sub(r"<[^<>\n]*>|https?://\S+", " ", text)
+              words = re.findall(r"\b\w+(?:'\w+)?\b", text)
+              if len(words) >= 25:
+                  return False
+
+              # Exclude questions and requests, even if they mention a symptom.
+              if re.search(
+                  r"\b(?:request|enhancement|suggestion|question|please add|any plans|thanks for (?:your |the )?help|"
+                  r"(?:can|could|would) (?:you|we) (?:please )?(?:add|include|support|make)|"
+                  r"how (?:do|can|to)|is (?:there|it possible)|where (?:can|do|is)|can (?:you|someone) help)\b", text
+              ):
+                  return False
+
+              # Compact reports can still give a specific error or steps to reproduce.
+              if re.search(
+                  r"\b(?:0x[0-9a-f]{4,}|(?:err|status|exception)_\w+|error (?:code )?\d+)\b"
+                  r"|(?:->|→)|(?:^|\n)\s*2[.)]\s+\S", text
+              ):
+                  return False
+              if re.search(r"\b(?:f[1-9]|f1[0-2]|pressing|selecting|clicking|opening|closing)\b", text):
+                  return False
+              if len(words) >= 5 and re.search(r"\b(?:when|whenever|while|after|before|if i)\b", text):
+                  return False
+
+              return "bug" in labels or bool(re.search(
+                  r"\b(?:bugs?|issues?|problems?|errors?|broken|crash(?:es|ed|ing)?|ctd|"
+                  r"freez(?:e|es|ing)|frozen|stuck|missing|glitch(?:es|ing)?|fail(?:s|ed|ing)?|"
+                  r"can'?t|cannot|won'?t|doesn'?t|isn'?t|unable to|not (?:work\w*|load\w*|show\w*|sav\w*)|"
+                  r"nothing (?:works|happens)|black screen|help(?: me)?)\b", text
+              ))
+
+          if not needs_logs(issue):
+              raise SystemExit(0)
+
+          number = issue["number"]
+          if type(number) is not int or number < 1:
+              raise ValueError("Invalid issue number")
+          path = f"/repos/{repo}/issues/{number}"
+          headers = {
+              "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+              "User-Agent": "6sex-mods-issue-moderation",
+          }
+
+          def request(method, suffix="", payload=None):
+              connection = http.client.HTTPSConnection("api.github.com", timeout=20)
+              try:
+                  data = json.dumps(payload) if payload is not None else None
+                  connection.request(method, path + suffix, body=data, headers=headers)
+                  response = connection.getresponse()
+                  if not 200 <= response.status < 300:
+                      raise RuntimeError(f"GitHub {method} {suffix} failed (HTTP {response.status})")
+                  body = response.read()
+                  return json.loads(body) if body else None
+              finally:
+                  connection.close()
+
+          current = request("GET")
+          if "pull_request" in current:
+              raise SystemExit(0)
+
+          readme = f"https://github.com/{repo}/blob/{event['repository']['default_branch']}/README.md"
+          # Recheck the live description in case the author added details while queued.
+          if not needs_logs(current):
+              raise SystemExit(0)
+          marker = "<!-- 6sex-mods:missing-logs -->"
+          policy = readme + "#attach-your-log-files-when-reporting-a-bug"
+          reply = (
+              "Thanks for the report. We need more detail to investigate and couldn’t find an "
+              "attached log, so we’re closing and locking this issue. Please open a new issue with "
+              "`6sex-mods.log` or the relevant log, your launcher and 6sex-mods versions, and steps "
+              f"to reproduce the problem. [How to find and attach your logs]({policy})."
+          )
+
+          # Only a comment from GitHub Actions can mark a reply as already sent.
+          replied = False
+          for page in itertools.count(1):
+              comments = request("GET", f"/comments?per_page=100&page={page}")
+              for comment in comments:
+                  author = comment.get("user") or {}
+                  if author.get("login") == "github-actions[bot]" and marker in (comment.get("body") or ""):
+                      replied = True
+                  if author.get("id") == issue["user"]["id"] and has_log(comment):
+                      raise SystemExit(0)
+              if len(comments) < 100:
+                  break
+
+          if not replied:
+              if current["state"] != "open":
+                  raise SystemExit(0)
+              request("POST", "/comments", {"body": f"{reply}\n\n{marker}"})
+          if current["state"] == "open":
+              request("PATCH", payload={"state": "closed", "state_reason": "not_planned"})
+          if not current["locked"]:
+              request("PUT", "/lock", {})
