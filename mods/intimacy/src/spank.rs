@@ -1,6 +1,7 @@
 //! Private dance gesture. The script thread binds live actors, the animation workers exchange
 //! only pose samples, and the input thread never queries the game for bones.
 use crate::arm_ik::{self, Arm};
+use crate::impact_audio;
 use crate::math::{Quat, Vec3};
 use crate::pose::{Basis, Bone, Pose};
 use crate::rva::{entity_handle, entity_skeleton, is_ped_live, local_player_ped};
@@ -12,8 +13,6 @@ use std::sync::{
 const MAX_AGE: u64 = 160;
 #[path = "spank_capture.rs"]
 pub(crate) mod capture;
-#[path = "spank_audio.rs"]
-mod impact_audio;
 #[cfg(test)]
 #[path = "spank_lab.rs"]
 mod lab;
@@ -389,7 +388,7 @@ pub(crate) fn tick(now: u64, pair: Option<(usize, usize)>, press: Option<Press>)
         };
         drop(guard);
         if prepare {
-            let tx = impact_audio::prepare();
+            let tx = impact_audio::prepare(impact_audio::Mode::Dance);
             if let Ok(mut guard) = SESSION.lock()
                 && let Some(s) = guard.as_mut().filter(|s| Some(s.actors) == actors)
             {

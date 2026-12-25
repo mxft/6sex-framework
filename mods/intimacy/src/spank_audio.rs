@@ -1,8 +1,8 @@
-//! Only timestamps and resolved audio IDs cross into the per-dance audio worker.
+//! Scene and dance workers own their XAudio2 voices and sample memory.
 use crate::audio::TouchReceipt;
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
@@ -13,6 +13,26 @@ use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninit
 use windows::core::{HRESULT, Interface, PCWSTR};
 
 const BYTES: usize = 48_000; // 500 ms mono, signed PCM16 at 48 kHz.
+const MAX_DELAY_MS: u64 = 160;
+const HIGH_COUNT: usize = 3;
+const STANDARD_COUNT: usize = 4;
+const SCENE_GAINS: [f32; 4] = [0.0, 0.08, 0.14, 0.21];
+static VOLUME: AtomicUsize = AtomicUsize::new(2);
+
+pub(super) fn volume() -> usize {
+    VOLUME.load(Ordering::Relaxed)
+}
+
+pub(super) fn set_volume(index: usize) {
+    VOLUME.store(index.min(SCENE_GAINS.len() - 1), Ordering::Relaxed);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Mode {
+    Scene,
+    Dance,
+}
+
 const GAIN: f32 = 0.35;
 const TOUCH_GAIN: f32 = 0.20;
 const STREAM_MASK: u32 = 0x1fff_ffff;
@@ -66,7 +86,7 @@ impl Channel {
 
     pub(super) fn impact(&self, now: u64, strength: f32) {
         if let Err(e) = self.tx.try_send(Event::Impact(now, strength)) {
-            tracing::warn!("intimacy[spank] impact unavailable: {e}");
+            tracing::warn!("intimacy[audio] impact unavailable: {e}");
         }
     }
 
@@ -106,7 +126,7 @@ struct Output {
     source: Option<IXAudio2SourceVoice>,
     speech: Option<IXAudio2SourceVoice>,
     bank: Arc<OnceLock<Bank>>,
-    samples: [Vec<u8>; 3],
+    samples: Vec<Vec<u8>>,
 }
 
 impl Drop for Output {
@@ -126,21 +146,53 @@ impl Drop for Output {
     }
 }
 
+fn read_take(dir: &std::path::Path, prefix: &str, take: usize) -> std::io::Result<Vec<u8>> {
+    let path = dir.join(format!("FOLEY_HAND_SLAP_BUTT_{prefix}{take:02}.pcm"));
+    let pcm = std::fs::read(&path)?;
+    if pcm.len() != BYTES || !pcm.iter().any(|&v| v != 0) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("invalid impact sample {}", path.display()),
+        ));
+    }
+    Ok(pcm)
+}
+
+fn load_samples(dir: &std::path::Path, mode: Mode) -> std::io::Result<Vec<Vec<u8>>> {
+    if mode == Mode::Dance {
+        return (1..=HIGH_COUNT)
+            .map(|i| read_take(dir, "HIGH_", i))
+            .collect();
+    }
+    let mut samples = Vec::with_capacity(STANDARD_COUNT);
+    for i in 1..=STANDARD_COUNT {
+        match read_take(dir, "", i) {
+            Ok(pcm) => samples.push(pcm),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => tracing::warn!("intimacy[audio] {e}"),
+        }
+    }
+    if samples.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "no valid Standard takes for scene impacts",
+        ));
+    }
+    tracing::info!(
+        "intimacy[audio] loaded {} Standard scene impact takes",
+        samples.len()
+    );
+    Ok(samples)
+}
+
 impl Output {
     fn open(
         dir: &std::path::Path,
-        gain: f32,
+        mode: Mode,
         speech_gain: f32,
         bank: Arc<OnceLock<Bank>>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
-        let mut samples = [const { Vec::new() }; 3];
-        for (i, dst) in samples.iter_mut().enumerate() {
-            let path = dir.join(format!("FOLEY_HAND_SLAP_BUTT_HIGH_{:02}.pcm", i + 1));
-            *dst = std::fs::read(&path)?;
-            if dst.len() != BYTES {
-                return Err(format!("invalid impact sample {}", path.display()).into());
-            }
-        }
+        let samples = load_samples(dir, mode)?;
         let format = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_PCM as u16,
             nChannels: 1,
@@ -172,10 +224,10 @@ impl Output {
             )?;
             out.engine
                 .CreateSourceVoice(&mut out.source, &format, 0, 1.0, None, None, None)?;
-            let source = out.source.as_ref().ok_or("no impact voice")?;
-            source.SetVolume(gain, 0)?;
-            source.Start(0, 0)?;
-            if let Err(e) = out.load_speech(dir, &format, speech_gain) {
+            out.source.as_ref().ok_or("no impact voice")?;
+            if mode == Mode::Dance
+                && let Err(e) = out.load_speech(dir, &format, speech_gain)
+            {
                 tracing::warn!("intimacy[spank] touch output unavailable: {e}");
             }
             Ok(out)
@@ -209,8 +261,13 @@ impl Output {
     fn play(&self, index: usize, gain: f32) -> windows::core::Result<()> {
         let source = self.source.as_ref().unwrap();
         unsafe {
+            // The audible transient ends within 100 ms. Replace the 500 ms tail
+            // so fast animations never wait behind a previous buffer.
+            source.Stop(0, 0)?;
+            source.FlushSourceBuffers()?;
             source.SetVolume(gain, 0)?;
-            Self::submit(source, &self.samples[index])
+            Self::submit(source, &self.samples[index])?;
+            source.Start(0, 0)
         }
     }
 
@@ -238,11 +295,18 @@ impl Output {
     }
 }
 
-fn choose(previous: Option<usize>, draw: u64) -> usize {
+fn choose(previous: Option<usize>, draw: u64, count: usize) -> usize {
     match previous {
-        Some(i) => (i + 1 + (draw & 1) as usize) % 3,
-        None => (draw % 3) as usize,
+        Some(i) if count > 1 => (i + 1 + draw as usize % (count - 1)) % count,
+        _ => draw as usize % count,
     }
+}
+
+fn scene_gain(level: usize, strength: f32) -> f32 {
+    if !strength.is_finite() {
+        return 0.0;
+    }
+    SCENE_GAINS[level] * strength.clamp(0.0, 1.0)
 }
 
 fn alternate(bank: &Bank, last: Option<Key>, draw: u64) -> Option<Key> {
@@ -256,12 +320,13 @@ fn alternate(bank: &Bank, last: Option<Key>, draw: u64) -> Option<Key> {
 }
 
 fn run(
+    mode: Mode,
     rx: mpsc::Receiver<Event>,
     bank: Arc<OnceLock<Bank>>,
     last_voice: Arc<AtomicU64>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let dir = crate::focus::runner_dir()?.join("mods/intimacy/gesture-audio");
-    let out = Output::open(&dir, GAIN, TOUCH_GAIN, bank)?;
+    let out = Output::open(&dir, mode, TOUCH_GAIN, bank)?;
     let rng = RandomState::new();
     let mut previous = None;
     let mut last = None;
@@ -270,17 +335,33 @@ fn run(
             Event::Impact(t, _) | Event::Touch(t, _, _) => t,
         };
         let delay = crate::now_ms().saturating_sub(at);
-        if delay > super::MAX_AGE {
-            tracing::warn!("intimacy[spank] skipped stale audio ({delay} ms)");
+        if delay > MAX_DELAY_MS {
+            tracing::warn!("intimacy[audio] skipped stale audio ({delay} ms)");
             continue;
         }
         let (key, ack) = match event {
             Event::Impact(_, strength) => {
-                let i = choose(previous, rng.hash_one(at));
-                out.play(i, impact_gain(strength))?;
+                let gain = match mode {
+                    Mode::Dance => impact_gain(strength),
+                    Mode::Scene => {
+                        let gain = scene_gain(volume(), strength);
+                        if !crate::is_scene_active() || gain == 0.0 {
+                            continue;
+                        }
+                        gain
+                    }
+                };
+                let i = choose(previous, rng.hash_one(at), out.samples.len());
+                out.play(i, gain)?;
+                if mode == Mode::Dance {
+                    last = Some(std::time::Instant::now());
+                    tracing::info!("intimacy[spank] High {:02} impact delay_ms={delay}", i + 1);
+                } else if previous.is_none() {
+                    tracing::info!(
+                        "intimacy[audio] first scene impact strength={strength:.2} delay_ms={delay}"
+                    );
+                }
                 previous = Some(i);
-                last = Some(std::time::Instant::now());
-                tracing::info!("intimacy[spank] High {:02} impact delay_ms={delay}", i + 1);
                 continue;
             }
             Event::Touch(_, key, ack) => (key, ack),
@@ -310,14 +391,20 @@ fn run(
     Ok(())
 }
 
-static RETRY_AFTER: AtomicU64 = AtomicU64::new(0);
+static SCENE_RETRY_AFTER: AtomicU64 = AtomicU64::new(0);
+static DANCE_RETRY_AFTER: AtomicU64 = AtomicU64::new(0);
 
-fn retry_later() {
-    RETRY_AFTER.store(crate::now_ms().saturating_add(2_000), Ordering::Release);
-}
-
-pub(super) fn prepare() -> Option<Channel> {
-    if crate::now_ms() < RETRY_AFTER.load(Ordering::Acquire) {
+pub(super) fn prepare(mode: Mode) -> Option<Channel> {
+    let retry_after = match mode {
+        Mode::Scene => &SCENE_RETRY_AFTER,
+        Mode::Dance => &DANCE_RETRY_AFTER,
+    };
+    let retry_later =
+        move || retry_after.store(crate::now_ms().saturating_add(2_000), Ordering::Release);
+    if mode == Mode::Scene && volume() == 0 {
+        return None;
+    }
+    if crate::now_ms() < retry_after.load(Ordering::Acquire) {
         return None;
     }
     let alive = Arc::new(());
@@ -331,24 +418,30 @@ pub(super) fn prepare() -> Option<Channel> {
     let last_voice = channel.last_voice.clone();
     let bank = channel.bank.clone();
     let worker = std::thread::Builder::new()
-        .name("dance-impact".into())
+        .name(
+            match mode {
+                Mode::Dance => "dance-impact",
+                Mode::Scene => "scene-impact",
+            }
+            .into(),
+        )
         .spawn(move || {
             let _alive = alive;
             if let Err(e) = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok() } {
                 retry_later();
-                tracing::warn!("intimacy[spank] COM initialization failed: {e}");
+                tracing::warn!("intimacy[audio] COM initialization failed: {e}");
                 return;
             }
-            let result = run(rx, bank, last_voice);
+            let result = run(mode, rx, bank, last_voice);
             unsafe { CoUninitialize() };
             if let Err(e) = result {
                 retry_later();
-                tracing::warn!("intimacy[spank] impact audio failed: {e}");
+                tracing::warn!("intimacy[audio] impact audio failed: {e}");
             }
         });
     if let Err(e) = worker {
         retry_later();
-        tracing::warn!("intimacy[spank] cannot start audio thread: {e}");
+        tracing::warn!("intimacy[audio] cannot start audio thread: {e}");
         return None;
     }
     Some(channel)
@@ -405,11 +498,67 @@ mod tests {
     }
 
     #[test]
+    fn standard_takes_rotate_without_immediate_repeats() {
+        for count in 2..=STANDARD_COUNT {
+            for prev in 0..count {
+                let mut selected: Vec<_> = (0..count - 1)
+                    .map(|draw| choose(Some(prev), draw as u64, count))
+                    .collect();
+                selected.sort_unstable();
+                assert_eq!(
+                    selected,
+                    (0..count).filter(|&i| i != prev).collect::<Vec<_>>()
+                );
+            }
+        }
+        assert_eq!(choose(Some(0), 0, 1), 0);
+    }
+
+    #[test]
+    fn scene_volume_tracks_strength_and_mutes_independently() {
+        assert_eq!(
+            [0, 1, 2, 3].map(|level| scene_gain(level, 1.0)),
+            [0.0, 0.08, 0.14, 0.21]
+        );
+        assert_eq!(scene_gain(2, f32::NAN), 0.0);
+        assert!(scene_gain(1, 0.7) > 0.0);
+        assert!(scene_gain(1, 0.7) < scene_gain(2, 0.7));
+        assert!(scene_gain(2, 0.7) < scene_gain(3, 0.7));
+        assert!(scene_gain(2, 0.38) < scene_gain(2, 1.0));
+        assert_eq!(scene_gain(2, 3.0), scene_gain(2, 1.0));
+    }
+
+    #[test]
+    #[ignore = "requires a Windows output device and the four Standard Sound Lab takes"]
+    fn verify_scene_impact_device() {
+        let dir = std::path::PathBuf::from(std::env::var_os("SIXSEX_GESTURE_AUDIO").unwrap());
+        unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok().unwrap() };
+        let out = Output::open(&dir, Mode::Scene, 0.0, Arc::default()).unwrap();
+        assert_eq!(out.samples.len(), STANDARD_COUNT);
+        for (i, sample) in out.samples.iter().enumerate() {
+            assert_eq!(sample, &read_take(&dir, "", i + 1).unwrap());
+        }
+        assert!(out.speech.is_none() && out.bank.get().is_none());
+        for i in [0, 1, 2, 3, 0, 2, 1] {
+            out.play(i, 0.0).unwrap();
+            std::thread::sleep(Duration::from_millis(160));
+            let mut state = XAUDIO2_VOICE_STATE::default();
+            unsafe { out.source.as_ref().unwrap().GetState(&mut state, 0) };
+            let queued = state.BuffersQueued;
+            let played = state.SamplesPlayed;
+            assert_eq!(queued, 1, "late buffer on take {i}");
+            assert!(played > 0, "source did not advance on take {i}");
+        }
+        drop(out);
+        unsafe { CoUninitialize() };
+    }
+
+    #[test]
     fn only_three_high_takes_without_adjacent_repeats() {
         for i in 0..3 {
-            assert_eq!(choose(None, i), i as usize);
-            let a = choose(Some(i as usize), 0);
-            let b = choose(Some(i as usize), 1);
+            assert_eq!(choose(None, i, 3), i as usize);
+            let a = choose(Some(i as usize), 0, 3);
+            let b = choose(Some(i as usize), 1, 3);
             let mut cycle = [i as usize, a, b];
             cycle.sort();
             assert_eq!(cycle, [0, 1, 2]);
@@ -421,7 +570,20 @@ mod tests {
     fn verify_impact_device() {
         let dir = std::path::PathBuf::from(std::env::var_os("SIXSEX_GESTURE_AUDIO").unwrap());
         unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok().unwrap() };
-        let out = Output::open(&dir, 0.0, 0.0, Arc::default()).unwrap();
+        let out = Output::open(&dir, Mode::Dance, 0.0, Arc::default()).unwrap();
+        assert_eq!(out.samples.len(), HIGH_COUNT);
+        if !(1..=STANDARD_COUNT).any(|i| {
+            dir.join(format!("FOLEY_HAND_SLAP_BUTT_{i:02}.pcm"))
+                .exists()
+        }) {
+            assert_eq!(
+                load_samples(&dir, Mode::Scene).unwrap_err().kind(),
+                std::io::ErrorKind::NotFound
+            );
+        }
+        for (i, sample) in out.samples.iter().enumerate() {
+            assert_eq!(sample, &read_take(&dir, "HIGH_", i + 1).unwrap());
+        }
         let bank = out.bank.get().expect("touch bank missing");
         assert_eq!(bank.len(), 56);
         let (tx, rx) = mpsc::sync_channel(2);

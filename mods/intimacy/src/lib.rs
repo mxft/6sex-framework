@@ -20,6 +20,8 @@ mod ambient;
 mod approach_marker;
 mod arm_ik;
 mod audio;
+#[path = "spank_audio.rs"]
+mod impact_audio;
 mod bootycall;
 mod camera;
 mod dualsense;
@@ -177,7 +179,7 @@ static AUTO_UNDRESS: AtomicBool = AtomicBool::new(true);
 static SCENE_TOASTS: AtomicBool = AtomicBool::new(true);
 const HAPTICS_NAMES: &[&str] = &["Off", "Subtle", "Medium", "Strong"];
 const HAPTICS_GAINS: &[f32] = &[0.0, 0.55, 0.90, 1.30];
-const RUMBLE_NAMES: &[&str] = &["Off", "Low", "Medium", "High"];
+const LEVEL_NAMES: &[&str] = &["Off", "Low", "Medium", "High"];
 const RUMBLE_SCALES: &[f32] = &[0.0, 0.32, 0.62, 1.00];
 static DS_HAPTICS_CHOICE: AtomicUsize = AtomicUsize::new(2);
 static PELVIS_IMPACT: Mutex<haptics::PelvisImpactTracker> =
@@ -219,6 +221,22 @@ pub(crate) fn trigger_pad_rumble_fallback(duration_ms: i32, base_intensity: f32)
         rva::set_pad_shake(0, duration_ms, intensity);
     }
     intensity
+}
+
+fn scene_impact(now: u64, strength: f32, rhythmic: bool) {
+    LAST_THRUST_RUMBLE_MS.store(now, Ordering::Release);
+    haptics::trigger_impact_pulse(strength);
+    if impact_audio::volume() == 0 {
+        return;
+    }
+    if let Ok(mut s) = SESSION.lock() && s.active {
+        if s.impacts.as_ref().is_none_or(|audio| !audio.is_alive()) {
+            s.impacts = impact_audio::prepare(impact_audio::Mode::Scene);
+        }
+        if let Some(audio) = &s.impacts {
+            audio.impact(now, if rhythmic { strength * 0.65 } else { strength });
+        }
+    }
 }
 
 fn mute_dualsense_outputs() {
@@ -375,6 +393,7 @@ pub(crate) fn is_kbm_input_active() -> bool {
 }
 
 struct SceneSession {
+    impacts: Option<impact_audio::Channel>,
     outfits: outfit::Controls,
     guests: Option<bootycall::SceneGuests>,
     active: bool,
@@ -397,6 +416,7 @@ struct SceneSession {
 }
 
 static SESSION: Mutex<SceneSession> = Mutex::new(SceneSession {
+    impacts: None,
     outfits: outfit::Controls::new(),
     guests: None,
     active: false,
@@ -1141,6 +1161,7 @@ fn start_scene(
     SCENE_ACTIVE.store(true, Ordering::Release);
     if let Ok(mut s) = SESSION.lock() {
         *s = SceneSession {
+            impacts: impact_audio::prepare(impact_audio::Mode::Scene),
             outfits: outfit::Controls::new(),
             active: true,
             guests,
@@ -1610,6 +1631,7 @@ fn stop_scene(reason: &str) {
         let p0 = s.actor0;
         let p1 = s.actor1;
         s.active = false;
+        s.impacts = None;
         s.climax_clip_active = false;
         s.guests = None;
         s.from_mandy_sink = false;
@@ -2758,19 +2780,16 @@ fn tick_frame() {
     if !blending {
         let pelvis_dist = skeleton::actor_pelvis_distance();
         let mut fired_impact = false;
-        if let Some(dist) = pelvis_dist {
-            if let Ok(mut imp) = PELVIS_IMPACT.lock() {
-                if let Some(strength) = imp.step(dist, dt, now) {
-                    fired_impact = true;
-                    LAST_THRUST_RUMBLE_MS.store(now, Ordering::Release);
-                    haptics::trigger_impact_pulse(strength);
-                    let rumble = trigger_pad_rumble_fallback(125, 110.0 + 135.0 * strength);
-                    if !LOGGED_FIRST_THRUST_RUMBLE.swap(true, Ordering::AcqRel) {
-                        tracing::info!(
-                            "intimacy[rumble]: first thrust rumble fired (source=pelvis, dist={dist:.3}m, strength={strength:.2}, rumble={rumble})"
-                        );
-                    }
-                }
+        if let Some(dist) = pelvis_dist
+            && let Some(strength) = PELVIS_IMPACT.lock().ok().and_then(|mut imp| imp.step(dist, dt, now))
+        {
+            fired_impact = true;
+            scene_impact(now, strength, false);
+            let rumble = trigger_pad_rumble_fallback(125, 110.0 + 135.0 * strength);
+            if !LOGGED_FIRST_THRUST_RUMBLE.swap(true, Ordering::AcqRel) {
+                tracing::info!(
+                    "intimacy[rumble]: first thrust rumble fired (source=pelvis, dist={dist:.3}m, strength={strength:.2}, rumble={rumble})"
+                );
             }
         }
         // Rhythmic fallback for poses where pelvises move together or stay close (e.g. oral/grinding):
@@ -2779,9 +2798,8 @@ fn tick_frame() {
             let cadence_ms = ((820.0 / cur_speed.clamp(0.4, 2.5)) as u64).clamp(280, 1400);
             let last_ms = LAST_THRUST_RUMBLE_MS.load(Ordering::Acquire);
             if last_ms == 0 || now.saturating_sub(last_ms) >= cadence_ms {
-                LAST_THRUST_RUMBLE_MS.store(now, Ordering::Release);
                 let beat_strength = (0.45 + 0.40 * intensity).clamp(0.45, 0.90);
-                haptics::trigger_impact_pulse(beat_strength);
+                scene_impact(now, beat_strength, true);
                 let rumble = trigger_pad_rumble_fallback(105, 95.0 + 115.0 * intensity);
                 if !LOGGED_FIRST_THRUST_RUMBLE.swap(true, Ordering::AcqRel) {
                     tracing::info!(
@@ -3062,6 +3080,15 @@ fn register_switches() {
     });
     register_choice(Choice {
         group: "Intimacy",
+        key: "intimacy.impact_volume",
+        label: "Impact Volume",
+        help: "Adjust scene impact sounds independently of voices and controller vibration.",
+        values: || LEVEL_NAMES.iter().map(|&s| s.to_owned()).collect(),
+        get: impact_audio::volume,
+        set: impact_audio::set_volume,
+    });
+    register_choice(Choice {
+        group: "Intimacy",
         key: "intimacy.vocal_intensity",
         label: "Vocal Intensity",
         help: "Soft keeps the original voices. Normal adds occasional screams and grunts as scenes heat up. Wild adds them early and more often.",
@@ -3108,9 +3135,9 @@ fn register_switches() {
         key: "intimacy.rumble_level",
         label: "Controller Rumble",
         help: "Vibration strength (Off / Low / Medium / High) for thrust impacts, scene start, stage switches, and Flirt accepts across DualSense, Xbox, and Bluetooth controllers.",
-        values: || RUMBLE_NAMES.iter().map(|&s| s.to_owned()).collect(),
+        values: || LEVEL_NAMES.iter().map(|&s| s.to_owned()).collect(),
         get: || RUMBLE_CHOICE.load(Ordering::Acquire),
-        set: |i| RUMBLE_CHOICE.store(i.min(RUMBLE_NAMES.len() - 1), Ordering::Release),
+        set: |i| RUMBLE_CHOICE.store(i.min(LEVEL_NAMES.len() - 1), Ordering::Release),
     });
     register_choice(Choice {
         group: "Intimacy",

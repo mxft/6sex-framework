@@ -54,13 +54,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The bootstrap asset is on the first release, initially a draft.
-          gh release download v0.7.87 --repo "$GITHUB_REPOSITORY" -p gesture-audio-v1.zip
-          echo "04774afbaefd84139ad1f474b609a07c4a3058c35438953094d33ff6aaaaafbe  gesture-audio-v1.zip" | sha256sum --check
+          # The audio pack is attached to v0.7.89, initially a draft.
+          gh release download v0.7.89 --repo "$GITHUB_REPOSITORY" -p gesture-audio-v2.zip
+          echo "6b0d734d0bab36dfd8fba03cf58c9d156370d8f39d5b1d5fa4fc9fdc79dcf198  gesture-audio-v2.zip" | sha256sum --check
       - uses: actions/upload-artifact@v4
         with:
           name: gesture-input
-          path: gesture-audio-v1.zip
+          path: gesture-audio-v2.zip
           retention-days: 1
 
   compile:
@@ -135,7 +135,7 @@ jobs:
           MANAGER_VERSION: ${{ needs.version.outputs.manager }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          Expand-Archive gesture-audio-v1.zip -DestinationPath $env:SIXSEX_GESTURE_AUDIO
+          Expand-Archive gesture-audio-v2.zip -DestinationPath $env:SIXSEX_GESTURE_AUDIO
           Invoke-WebRequest -Uri 'https://github.com/0x000NULL/vicehook/releases/download/v0.33.0/ViceHook-0.33.0-windows-x64.zip' -OutFile vicehook.zip
           ./tools/package-release.ps1 -Version $env:VERSION -ManagerVersion $env:MANAGER_VERSION
       - uses: actions/upload-artifact@v4

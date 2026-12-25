@@ -1,6 +1,6 @@
 [package]
 name = "sixsex-mod-manager"
-version = "0.3.88"
+version = "0.3.89"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Installs the 6sex-mods launcher build and switches mods on and off, no building needed"

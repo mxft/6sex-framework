@@ -1122,6 +1122,8 @@ pub static ZH_EN: &[(&str, &str)] = &[
     ("手柄", "Controller"),
     ("手柄按键绑定", "CONTROLLER KEYBINDS"),
     ("手柄组合键", "Controller Combo"),
+    ("撞击音量", "Impact Volume"),
+    ("单独调整场景中的撞击音量，不影响人声和手柄震动。", "Adjust scene impact sounds independently of voices and controller vibration."),
     ("手柄震动", "Controller Rumble"),
     ("手柄震动强度", "Controller Rumble"),
     ("手柄预设", "Controller Preset"),

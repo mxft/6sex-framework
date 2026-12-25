@@ -58,6 +58,7 @@ def add_vicehook(z: zipfile.ZipFile, archive: pathlib.Path) -> dict[str, str]:
 
 def gesture_files(directory: pathlib.Path) -> list[pathlib.Path]:
     impacts = [directory / f"FOLEY_HAND_SLAP_BUTT_HIGH_{i:02}.pcm" for i in range(1, 4)]
+    impacts.extend(directory / f"FOLEY_HAND_SLAP_BUTT_{i:02}.pcm" for i in range(1, 5))
     bank = directory / "touch.bank"
     if not directory.is_dir():
         raise ValueError(f"Missing gesture audio in {directory}. Set SIXSEX_GESTURE_AUDIO to the local decoded audio directory.")
@@ -101,7 +102,7 @@ def main() -> None:
     ap.add_argument("--payload", type=pathlib.Path, help="Path to built sixsex_mods.dll")
     ap.add_argument("--plugin", action="append", type=pathlib.Path, default=[], help="Bundled plugin DLL packed into bin/mods/<name>")
     ap.add_argument("--gesture-audio", type=pathlib.Path, default=os.environ.get("SIXSEX_GESTURE_AUDIO"),
-                    help="Local directory with three High impact samples and touch.bank")
+                    help="Local directory with four Standard takes, three High takes and touch.bank")
     ap.add_argument("--intimacy-packs", type=pathlib.Path, default=None, help="Directory with VISF drop-in .panim animation packs (packed into mods/intimacy/packs/)")
     ap.add_argument("--body-presets", type=pathlib.Path, default=None, help="Directory with VI CBBE female starter preset .json files (packed into mods/body_studio/presets/)")
     ap.add_argument("--emote-poses", type=pathlib.Path, default=None, help="Directory with Lucia Emotes starter solo .panim poses & poses.json (packed into mods/lucia_emotes/poses/)")

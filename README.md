@@ -89,6 +89,10 @@ You can toggle tops, bras or pasties, bottoms, underwear, shoes, and accessories
 
 **Body Studio v1.5.5** respects earring changes made in **Accessories** and keeps the original OBody outfit saved until restoration is confirmed. Keep your existing presets and grooming files.
 
+## Scene audio
+
+**Impact Volume** under **Pause → Mod Settings → Intimacy** controls the sound of each animation impact. Choose **Off**, **Low**, **Medium** (default), or **High**. Keyboard users hear the same sounds even with controller vibration off. Scene loops and their rhythmic fallback use only Standard takes 01–04 at every intensity. High takes are reserved for the dance gesture.
+
 ## Vocal intensity
 
 **Vocal Intensity** is available under **Pause → Mod Settings → Intimacy**. Choose **Soft** to keep the original voices, **Normal** for occasional extra reactions, or **Wild** to hear them earlier and more often. Normal is the default.
@@ -335,14 +339,16 @@ The release workflow targets the repository running it. For local builds, set `S
 
 [CI](.github/workflows/ci.yml) runs the Windows test suites on pushes and pull requests to `main`. [Release](.github/workflows/release.yml) runs on version tags. Update the payload version, both manager version fields, lockfiles, catalog and patch notes before tagging. To retry from Actions, select the same tag. The workflow checks the tag against the source, tests a packaged install and refuses to replace a published release.
 
+The v2 audio pack contains four Standard takes for scene impacts, three High takes for the dance gesture and the voice bank. Packaging checks that all seven impact files are present.
+
 For local packaging, put the compiled DLLs, patchers and preset installer in `built/`. The gesture audio is a separate release asset. Use the commands below from the repository root with GitHub CLI installed.
 
 ```powershell
 gh release download v0.33.0 --repo 0x000NULL/vicehook -p ViceHook-0.33.0-windows-x64.zip -O vicehook.zip
-gh release download v0.7.87 --repo mxft/6sex-framework -p gesture-audio-v1.zip
+gh release download v0.7.89 --repo mxft/6sex-framework -p gesture-audio-v2.zip
 $env:SIXSEX_GESTURE_AUDIO = Join-Path $PWD 'mods/intimacy/gesture-audio'
-Expand-Archive gesture-audio-v1.zip -DestinationPath $env:SIXSEX_GESTURE_AUDIO
-./tools/package-release.ps1 -Version 0.7.88 -ManagerVersion 0.3.88
+Expand-Archive gesture-audio-v2.zip -DestinationPath $env:SIXSEX_GESTURE_AUDIO -Force
+./tools/package-release.ps1 -Version 0.7.89 -ManagerVersion 0.3.89
 ```
 
 The packaging script verifies ViceHook, embeds the package catalog in the manager and writes release files to `dist/`.
